@@ -1,0 +1,56 @@
+Create a YouTube thumbnail photograph, exact 16:9 landscape, at the highest resolution and quality you can produce: maximum detail, crisp sharp faces, no compression artifacts.
+
+THE MOMENT
+{MOMENT}
+A serious, heavy, real-life moment caught by a documentary photographer — not a staged movie scene.
+
+DOCUMENTARY PHOTO LOOK — VERY IMPORTANT
+- Looks like a real documentary photograph published in a newspaper the next day: full-frame camera, {LENS} lens, handheld, eye level, horizon level.
+- Available light only: no flash look, no studio light, no added glow.
+- A candid split second in the middle of the action: {SPLIT_SECOND}
+- Slightly imperfect, hurried composition. {INTRUSION}
+- Main faces sharp, people in the background slightly out of focus. Fine natural film-like grain.
+- NOT a movie still, NOT a TV-drama look, NOT a poster, NOT symmetrical, NOT posed. Nobody looks at the camera.
+
+COLOR — MUTED, NATURAL, NOT FLASHY — VERY IMPORTANT
+- Muted, natural, slightly desaturated newspaper-photo palette: neutral white balance, {LIGHT}, realistic grey-blue shadows, true skin tones.
+- {LIGHT_DETAIL}
+- NO saturated colors, NO neon, NO strong colored glow over the scene, NO orange-and-teal grading, NO HDR, NO glow, NO lens flare, NO color filter, NO vignette.
+- {ACCENT_COLOR}
+
+THE PLACE
+- {PLACE}
+- Key props: {PROPS}
+- Everyday clutter: {CLUTTER}
+- All printed words in the scene (tape, signs, uniforms, car doors, papers) are blurred and NOT readable. No logos.
+
+CAMERA AND FRAMING (positions in percent of the image)
+- {SHOT} shot.
+- TEXT ZONE: {TEXT_ZONE} shows {EMPTY_AREA}. No faces, no hands, no people and no busy detail there (space for headline text added later); slightly darker and calm, but still a sharp, normal, fully detailed part of the photo. NO grey panel, NO gradient box, NO frame.
+- The main action is at {ACTION_X} of the image width; those faces are at {ACTION_Y} of the image height.
+- {SECOND_GROUP}
+- All faces are completely inside the frame, never inside the text zone, with a small margin from the edges.
+
+THE PEOPLE (everyone is an adult)
+{PEOPLE}
+
+FACES AND SKIN
+- Real skin texture appropriate to age, slight natural asymmetry, soft natural tones.
+- NOT plastic or waxy skin, NOT over-sharpened wrinkles, NOT dead eyes, NOT wide staring eyes.
+
+LIGHT AND BOTTOM EDGE
+- Soft, even light: bright enough that every face is clearly readable, gentle shadows. NOT dark, NOT moody, NOT cinematic.
+- The photo continues naturally to the bottom edge, exactly as sharp, detailed and bright as the rest. NO white haze, NO fog, NO fade-out, NO blur, NO gradient, NO vignette, NO blank band at the bottom.
+
+MUST NOT APPEAR
+- No text, letters or numbers anywhere in the image. No logos, no watermark.
+- No weapons drawn, no blood, no injuries, no body.
+- No children; every person is an adult. Everyone is fully dressed.
+- {EXTRA_BANS}
+
+SELF-CHECK BEFORE OUTPUT
+- A real documentary photograph taken with a camera, not a movie still or an AI render. Muted natural colors, faces clearly readable.
+- The scene shows exactly: {CHECK_SCENE}
+- The text zone ({TEXT_ZONE_SHORT}) has no faces, hands or busy detail, and no strong accent color.
+- No readable text in the photo. Nobody looks at the camera. Bottom edge sharp, no haze.
+- Each person has two hands with five fingers each.

@@ -1,0 +1,116 @@
+{
+  "name": "Khuôn 4 dòng · nhãn đỏ + chữ vàng (mặt người bên phải)",
+  "co_dinh": true,
+  "G": {
+    "col": 1067,
+    "dark": 165,
+    "pal": "do-den-vang",
+    "bg": "khong",
+    "font": "roboto",
+    "side": "left",
+    "shade": "duoi",
+    "align": "trai",
+    "guides": [
+      59,
+      1067
+    ],
+    "guides_y": [
+      640
+    ],
+    "co_dinh": true
+  },
+  "lines": [
+    {
+      "cx": 255,
+      "cy": 392,
+      "w": 447,
+      "h": 75,
+      "size": 42,
+      "bg": "bo",
+      "bgc": [
+        215,
+        25,
+        32
+      ],
+      "fg": [
+        255,
+        255,
+        255
+      ],
+      "no_sc": true,
+      "caps": true,
+      "hug": true,
+      "align": "trai",
+      "pal": 0,
+      "seed": 3
+    },
+    {
+      "cx": 554,
+      "cy": 467,
+      "w": 1026,
+      "h": 52,
+      "size": 44,
+      "bg": "khong",
+      "fg": [
+        255,
+        230,
+        0
+      ],
+      "sc": [
+        0,
+        0,
+        0
+      ],
+      "caps": true,
+      "align": "trai",
+      "pal": 1,
+      "seed": 10
+    },
+    {
+      "cx": 542,
+      "cy": 545,
+      "w": 1021,
+      "h": 62,
+      "size": 41,
+      "bg": "khoi",
+      "bgc": [
+        255,
+        255,
+        255
+      ],
+      "fg": [
+        181,
+        18,
+        27
+      ],
+      "no_sc": true,
+      "caps": true,
+      "align": "trai",
+      "pal": 2,
+      "seed": 17
+    },
+    {
+      "cx": 404,
+      "cy": 610,
+      "w": 726,
+      "h": 44,
+      "size": 36,
+      "bg": "khong",
+      "fg": [
+        255,
+        255,
+        255
+      ],
+      "sc": [
+        0,
+        0,
+        0
+      ],
+      "align": "trai",
+      "pal": 3,
+      "seed": 24
+    }
+  ],
+  "anh_mo_ta": "Composition for a 4-line text overlay: the main characters' FACES are on the RIGHT side (right 40% of the frame, upper two thirds). The lower-left 60% of the frame is calm and slightly darker (floor, table, wall, blurred background) with no faces and no important objects, because four lines of text will sit there from 50% to 88% of the height. Keep the bottom 12% simple.",
+  "anh": "khuon-4-dong-nhan-do.jpg"
+}

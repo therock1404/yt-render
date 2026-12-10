@@ -1,0 +1,127 @@
+{
+  "updatedAt": "2026-12-03T15:01:26.000Z",
+  "createdAt": "2026-12-01T13:59:33.848Z",
+  "id": "Tq5lR0ifGWqw3u2J",
+  "name": "YouTube — Channel profile setup",
+  "description": null,
+  "active": false,
+  "isArchived": true,
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "51000000-0000-4000-8000-000000000001",
+      "name": "Run channel setup",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        240
+      ]
+    },
+    {
+      "id": "3dc50874-4638-44c5-a6ea-ac6e615190bd",
+      "name": "Chọn channel_key",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "key",
+              "name": "channel_key",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "position": [
+        240,
+        240
+      ]
+    },
+    {
+      "id": "aa640f62-26a8-484a-aa58-748d0602988d",
+      "name": "Đọc hồ sơ từ danh sách chung",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "parameters": {
+        "url": "=http://127.0.0.1:9281/channels/{{ encodeURIComponent($json.channel_key) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "position": [
+        480,
+        240
+      ]
+    },
+    {
+      "id": "16d6ad62-6c9e-4c79-a4c2-c2c03d601e37",
+      "name": "Chuẩn bị hồ sơ thiết lập kênh",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "const c=$json;\nif(!c.channel_key) throw new Error('Choose a channel_key from the shared list');\nreturn [{json:{channel:c,descriptionDraft:c.description,setupChecklist:['Xác nhận đúng tài khoản trong YouTube Studio','Tạo kênh thủ công nếu chưa có','Dùng logo/banner và hồ sơ của kênh đã chọn','Lưu youtube_channel_id và youtube_handle tại bảng quản lý chung','Kết nối OAuth trong n8n và xác minh đúng channel ID'],management_url:'http://127.0.0.1:9281/channels/manage'}}];"
+      },
+      "position": [
+        720,
+        240
+      ]
+    }
+  ],
+  "connections": {
+    "Run channel setup": {
+      "main": [
+        [
+          {
+            "node": "Chọn channel_key",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chọn channel_key": {
+      "main": [
+        [
+          {
+            "node": "Đọc hồ sơ từ danh sách chung",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Đọc hồ sơ từ danh sách chung": {
+      "main": [
+        [
+          {
+            "node": "Chuẩn bị hồ sơ thiết lập kênh",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "nodeGroups": [],
+  "versionId": "14bec6e1-0409-47da-a958-eb6f0d234660",
+  "versionCounter": 3,
+  "triggerCount": 0,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "versionMetadata": {
+    "name": null,
+    "description": null
+  }
+}

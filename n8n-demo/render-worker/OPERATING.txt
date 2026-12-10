@@ -1,0 +1,49 @@
+WORKFLOW: YouTube — Dựng video VRS
+http://localhost:5678/workflow/EWFBQyzx4OKMoLPu
+
+START AFTER REBOOT
+Run n8n-demo/Start-VideoWorkflow.ps1. It starts the localhost VRS bridge and n8n if needed.
+The worker is local to this Windows computer. It is not an n8n Cloud endpoint.
+The service accepts only local JSON requests with an approved Host and no browser Origin.
+
+RUN
+Open the workflow. In “Chọn kênh và tập”, set:
+  channel: channel slot 1..10
+  episode: e.g. Video11
+  mode: preview or full
+  preview_start: position in source, in seconds (preview only)
+  preview_seconds: 5..60 (preview only)
+Click Execute workflow. Default: channel 1, Video11, 15-second preview from second 60.
+Full mode renders the complete supplied narration using the prepared episode footage.
+The worker uses the installed VRS renderer and local Whisper model, with CPU/INT8 fallback.
+It does not require a paid AI API for these prepared episodes.
+
+EPISODE INPUTS
+List_channel/kênh N/channel_profile.md
+List_channel/kênh N/projects/VideoNN/working/project_manifest.json
+  Record rights_status with user-confirmed permission, episode_title_draft, source_id.
+  source_library_path is used if inputs/story_source.mp4 is absent.
+List_channel/kênh N/projects/VideoNN/inputs/story_source.mp4
+List_channel/kênh N/projects/VideoNN/inputs/template_story_source.json
+List_channel/kênh N/projects/VideoNN/footage/*.mp4
+List_channel/kênh N/projects/VideoNN/footage/SOURCES.md
+
+OUTPUT AND REVIEW
+Outputs are under the episode's working/n8n/<job_id>/ directory:
+  story_source_reup.mp4, SRT/text, qc_1.jpg..qc_3.jpg, result.json, worker.log.
+Progress is visible in the status request node and progress.json.
+Technical QC verifies 1080p, audio stream, positive duration, subtitles and decodable sample frames.
+This is a prepared-episode render workflow, not an autonomous replacement for every editorial decision in the skill.
+Review the complete narration, intro/outro boundary, subtitles and scene relevance.
+Prepare and review the episode thumbnail and upload metadata separately.
+Only promote reviewed files into deliverables after editorial QC passes.
+The bridge never uploads, publishes, deletes sources, or claims editorial QC is complete.
+
+RETRIES
+Identical requests reuse an existing active/successful job to avoid duplicate renders.
+Failed requests can be retried using the same inputs; VRS keeps its job-local cache.
+One render runs at a time. A second different job receives a busy error.
+Do not run a second copy of this bridge or restart it while a render is active.
+HTTP errors fail the workflow; render failures route to “Báo lỗi dựng”.
+The shared n8n Error Trigger notification workflow is not configured.
+The existing checklist workflow is retained as a reference.

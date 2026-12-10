@@ -1,0 +1,285 @@
+"""Scan a channel's source YouTube channel, plan which videos to produce, and download them (video + thumbnail).
+
+Planning only reads metadata. The download itself runs later as production "stage 0" under the video's own
+queue slot, so it respects the concurrency limit and never blocks other videos.
+"""
+import hashlib
+import json
+import re
+import subprocess
+import threading
+import time
+import urllib.request
+from datetime import datetime, timezone
+from pathlib import Path
+
+import channel_registry
+import history_store
+
+ROOT = Path(__file__).resolve().parent
+BASE = ROOT.parents[1]
+YT_DLP = BASE / 'tools/yt-dlp-meta-venv/Scripts/yt-dlp.exe'
+FFMPEG = BASE / 'tools/VideoRemakerStudio'
+HIDDEN = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
+VIDEO_ID = re.compile(r'[A-Za-z0-9_-]{11}')
+RIGHTS = 'user-confirmed; source channel registered by the user'
+THUMBNAIL_SUFFIX = '.thumbnail.jpg'
+INFO_SUFFIX = '.source_info.txt'
+CATALOG_SIZE = 200
+
+
+def run_ytdlp(arguments, timeout):
+    done = subprocess.run([str(YT_DLP), '--no-warnings', *arguments], capture_output=True, text=True, encoding='utf-8',
+                          errors='replace', timeout=timeout, creationflags=HIDDEN)
+    if done.returncode:
+        raise RuntimeError((done.stderr or 'yt-dlp failed')[-1500:])
+    return done.stdout
+
+
+def safe(text, limit=80):
+    return re.sub(r'[^\w.-]+', '_', text or '').strip('._')[:limit]
+
+
+def library_path(folder, handle, video_id, title):
+    root = (Path(folder) / 'assets/source_library').resolve()
+    return root / (safe(handle) or 'source') / f'{video_id}__{safe(title) or video_id}.mp4'
+
+
+def video_id_of(path):
+    head = Path(path).name.split('__')[0]
+    return head if VIDEO_ID.fullmatch(head) else ''
+
+
+def thumbnail_of(path):
+    return Path(path).with_name(Path(path).stem + THUMBNAIL_SUFFIX)
+
+
+def info_of(path):
+    return Path(path).with_name(Path(path).stem + INFO_SUFFIX)
+
+
+def write_info(target, vid, meta):
+    """Title, link, upload date and description of the source video, saved beside the library file."""
+    target = Path(target)
+    lines = ['TIÊU ĐỀ VIDEO NGUỒN', str(meta.get('title') or '').strip(), '',
+             'LINK: https://www.youtube.com/watch?v=' + vid,
+             'KÊNH NGUỒN: ' + str(meta.get('channel') or meta.get('uploader') or '').strip(),
+             'NGÀY ĐĂNG: ' + str(meta.get('upload_date') or '').strip(), '',
+             'MÔ TẢ VIDEO NGUỒN', str(meta.get('description') or '').strip(), '']
+    temp = target.with_name(target.name + '.partial')
+    temp.write_text(chr(10).join(lines), encoding='utf-8')
+    temp.replace(target)
+
+
+def usable(detail):
+    status = detail.get('live_status')
+    if detail.get('is_live') or status in ('is_live', 'is_upcoming', 'post_live'):
+        return False
+    return (detail.get('duration') or 0) > 0 and detail.get('availability') in (None, 'public', 'unlisted')
+
+
+def library_unused(key, reserved):
+    """Already-downloaded sources of this channel that were never rendered (includes ones a failed run left)."""
+    channel = channel_registry.resolve({'channel_key': key})
+    library = (Path(channel['folder_path']) / 'assets/source_library').resolve()
+    _, rows = history_store.read()
+    picks = []
+    for row in rows:
+        if row.get('channel_key') != key or 'user-confirmed' not in row.get('rights_status', '').lower():
+            continue
+        if row.get('processing_status') == 'rendered_and_qc_passed' or row.get('download_status') == 'rendered_source_removed':
+            continue
+        path = Path(row.get('video_path', '')).resolve()
+        if path.is_relative_to(library) and path.is_file() and str(path).lower() not in reserved:
+            picks.append({'video_id': row.get('video_id', ''), 'title': row.get('video_title', ''), 'path': path, 'origin': 'library'})
+    return picks
+
+
+def plan(key, count, reserved=(), fetch_catalog=None, fetch_detail=None):
+    """Pick `count` videos for one channel: unused downloaded sources first, then newest unseen videos on the source channel."""
+    channel = channel_registry.resolve({'channel_key': key})
+    reserved = {str(Path(p).resolve()).lower() for p in reserved if p}
+    picks = [p for p in library_unused(key, reserved)][:count]
+    chosen = {str(p['path']).lower() for p in picks}
+    if len(picks) < count:
+        source = channel.get('source_url') or ''
+        if not source.startswith('https://www.youtube.com/'):
+            raise ValueError(f"{channel['name']}: Data Table chưa có URL kênh nguồn hợp lệ")
+        _, rows = history_store.read()
+        known = {r.get('video_id') for r in rows if r.get('channel_key') == key}
+        known |= {video_id_of(p) for p in reserved} | {p['video_id'] for p in picks}
+        listing = (fetch_catalog or catalog)(source)
+        handle = channel.get('source_handle') or ''
+        for entry in listing:
+            vid = entry.get('id', '')
+            if len(picks) >= count:
+                break
+            if not VIDEO_ID.fullmatch(vid) or vid in known:
+                continue
+            info = (fetch_detail or detail)(vid)
+            if not usable(info):
+                continue
+            path = library_path(channel['folder_path'], handle, vid, info.get('title') or entry.get('title') or vid)
+            if str(path).lower() in reserved or str(path).lower() in chosen:
+                continue
+            picks.append({'video_id': vid, 'title': info.get('title', ''), 'path': path, 'origin': 'new',
+                          'duration': info.get('duration')})
+            chosen.add(str(path).lower())
+    if not picks:
+        raise ValueError(f"{channel['name']}: không tìm thấy video chưa làm trên kênh nguồn")
+    return picks
+
+
+def catalog(source):
+    url = source.rstrip('/') + ('' if source.rstrip('/').endswith('/videos') else '/videos')
+    data = json.loads(run_ytdlp(['--flat-playlist', '--dump-single-json', '--playlist-end', str(CATALOG_SIZE), url], 240))
+    return data.get('entries', [])
+
+
+def detail(vid):
+    return json.loads(run_ytdlp(['--no-playlist', '--dump-single-json', 'https://www.youtube.com/watch?v=' + vid], 120))
+
+
+def download_thumbnail(vid, target):
+    """Highest resolution YouTube still available for the source video (maxres, then sd, then hq)."""
+    target = Path(target)
+    if target.is_file() and target.stat().st_size > 5000:
+        return True
+    for name in ('maxresdefault', 'sddefault', 'hqdefault'):
+        request = urllib.request.Request(f'https://i.ytimg.com/vi/{vid}/{name}.jpg', headers={'User-Agent': 'Mozilla/5.0'})
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                data = response.read()
+        except OSError:
+            continue
+        if len(data) > 5000 and data[:2] == b'\xff\xd8':
+            temp = target.with_suffix('.tmp')
+            temp.write_bytes(data)
+            temp.replace(target)
+            return True
+    return False
+
+
+class SourceFetch:
+    """Per-ticket stage 0: download the planned source video and its thumbnail inside the video's queue slot."""
+
+    def __init__(self, queue):
+        self.queue = queue
+        self.lock = threading.Lock()
+        self.jobs = {}
+        with queue.lock:
+            changed = False
+            for job in queue.data['jobs']:
+                if job['status'] == 'fetching':  # gateway restarted mid-download: yt-dlp resumes with --continue
+                    job.update(status='admitted', admitted_at=time.time())
+                    changed = True
+            if changed:
+                queue.save()
+
+    def status(self, ticket):
+        with self.lock:
+            job = dict(self.jobs.get(ticket, {'status': 'not_started'}))
+        return {**job, 'ticket_id': ticket, 'terminal': job['status'] in ('succeeded', 'failed')}
+
+    def start(self, ticket):
+        with self.lock:
+            if self.jobs.get(ticket, {}).get('status') == 'running':
+                return self.status(ticket)
+        with self.queue.lock:
+            job = self.queue.active_job(ticket)
+            if not job:
+                raise ValueError('Video này chưa đến lượt xử lý')
+            request = dict(job['request'])
+            job['status'] = 'fetching'
+            self.queue.save()
+        with self.lock:
+            self.jobs[ticket] = {'status': 'running', 'message': 'Đang chuẩn bị tải video nguồn'}
+        threading.Thread(target=self.run, args=(ticket, request), daemon=True).start()
+        return self.status(ticket)
+
+    def update(self, ticket, **values):
+        with self.lock:
+            self.jobs[ticket].update(values)
+
+    def run(self, ticket, request):
+        try:
+            result = self.fetch(ticket, request)
+            with self.queue.lock:
+                job = self.queue.active_job(ticket)
+                if job:
+                    job.update(status='admitted', admitted_at=time.time())
+                    self.queue.save()
+            self.update(ticket, status='succeeded', **result)
+        except Exception as exc:
+            self.update(ticket, status='failed', error=str(exc), message='Không tải được video nguồn')
+            try:
+                self.queue.fail(ticket, 'Tải nguồn: ' + str(exc))
+            except Exception:
+                pass
+
+    def command(self, arguments, timeout):
+        return run_ytdlp(arguments, timeout)
+
+    def fetch(self, ticket, request):
+        key = request['channel_key']
+        channel = channel_registry.resolve({'channel_key': key})
+        path = Path(request['source_file']).resolve()
+        library = (Path(channel['folder_path']) / 'assets/source_library').resolve()
+        if not path.is_relative_to(library):
+            raise ValueError('Nguồn nằm ngoài thư viện của kênh')
+        vid = video_id_of(path)
+        if not vid:
+            raise ValueError('Không đọc được mã video từ tên file nguồn')
+        thumb = thumbnail_of(path)
+        if path.is_file() and path.stat().st_size > 1_000_000:
+            self.update(ticket, message='Video nguồn đã có trong thư viện')
+            info = None
+        else:
+            self.update(ticket, message='Đang đọc thông tin video nguồn')
+            info = detail(vid)
+            if not usable(info):
+                raise ValueError('Video nguồn không còn khả dụng (đang live, riêng tư hoặc đã gỡ)')
+            path.parent.mkdir(parents=True, exist_ok=True)
+            self.update(ticket, message='Đang tải: ' + str(info.get('title', vid)))
+            arguments = ['--no-playlist', '--continue', '--no-overwrites', '--retries', '10', '--fragment-retries', '10',
+                         '--sleep-requests', '1', '--sleep-interval', '5', '--max-sleep-interval', '15',
+                         '--concurrent-fragments', '1', '-f',
+                         'bestvideo[height<=360][ext=mp4]+bestaudio[ext=m4a]/best[height<=360][ext=mp4]/best[height<=360]',
+                         '--merge-output-format', 'mp4', '--ffmpeg-location', str(FFMPEG), '-o', str(path),
+                         'https://www.youtube.com/watch?v=' + vid]
+            for attempt in range(3):
+                try:
+                    self.command(arguments, 7200)
+                    break
+                except RuntimeError as exc:
+                    # YouTube answers 403 on a stale media URL after a few downloads; a fresh run gets a new URL.
+                    if '403' not in str(exc) or attempt == 2:
+                        raise
+                    self.update(ticket, message=f'YouTube trả 403, đợi {60 * (attempt + 1)}s rồi tải lại')
+                    time.sleep(60 * (attempt + 1))
+            if not path.is_file() or path.stat().st_size < 1_000_000:
+                raise RuntimeError('Không có file nguồn đầy đủ sau khi tải')
+        self.update(ticket, message='Đang tải thumbnail video nguồn')
+        thumbnail_ok = download_thumbnail(vid, thumb)
+        sidecar = info_of(path)
+        if not sidecar.is_file() or sidecar.stat().st_size < 20:
+            self.update(ticket, message='Đang lưu tiêu đề và mô tả video nguồn')
+            try:
+                write_info(sidecar, vid, info if info is not None else detail(vid))
+            except Exception:
+                pass  # title/description are a bonus: a video removed from YouTube must not stop production
+        with path.open('rb') as stream:
+            digest = hashlib.file_digest(stream, 'sha256').hexdigest()
+        if info is not None:
+            history_store.append({
+                'channel_key': key, 'channel_slot': f"kênh {channel['slot']}", 'channel_name': channel['name'],
+                'source_channel': info.get('channel', ''), 'source_handle': channel.get('source_handle', ''),
+                'video_id': vid, 'video_title': info.get('title', ''), 'video_url': 'https://www.youtube.com/watch?v=' + vid,
+                'upload_date': info.get('upload_date', ''), 'duration_seconds': info.get('duration', ''),
+                'downloaded_at': datetime.now(timezone.utc).isoformat(), 'video_path': str(path),
+                'file_size_bytes': path.stat().st_size, 'sha256': digest, 'source_status': 'Data Table source channel',
+                'download_status': 'downloaded', 'rights_status': RIGHTS, 'processing_status': 'not rendered',
+                'notes': 'Downloaded by production stage 0, 360p'})
+            history_store.archive_add(vid)
+        return {'video_path': str(path), 'thumbnail_path': str(thumb) if thumbnail_ok else '', 'thumbnail_ok': thumbnail_ok,
+                'message': 'Đã tải video nguồn' + ('' if thumbnail_ok else ' (chưa tải được thumbnail nguồn)')}

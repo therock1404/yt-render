@@ -1,0 +1,209 @@
+{
+  "updatedAt": "2026-12-03T15:01:20.000Z",
+  "createdAt": "2026-12-01T13:59:33.848Z",
+  "id": "2AkipyZXwNQ97UHu",
+  "name": "YouTube — Produce an episode",
+  "description": null,
+  "active": false,
+  "isArchived": true,
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "52000000-0000-4000-8000-000000000001",
+      "name": "Start selected episode",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const job = {channelKey: 'kenh-1-nha-minh-hai-noi', channelName: 'Nhà Mình Hai Nơi', channelProfile: 'C:/Users/PC/Desktop/Youtube/List_channel/kênh 1/NhaMinhHaiNoi/channel_profile.md', sourceVideo: '', episodeTitle: '', trimIntro: 'auto-detect greeting; confirm boundary', trimOutro: 'review transcript tail; set cut before render', reusableBackgrounds: 'C:/Users/PC/Desktop/Youtube/List_channel/kênh 1/NhaMinhHaiNoi/assets/reusable_backgrounds', projectRoot: 'C:/Users/PC/Desktop/Youtube/List_channel/kênh 1/NhaMinhHaiNoi/projects', humanApprovalRequired: true, publishAutomatically: false};\nreturn [{json: {job, progress: [{step: 'Input and channel selection', status: job.sourceVideo ? 'ready' : 'needs source video'}, {step: 'Transcribe and identify intro/outro', status: 'awaiting renderer service'}, {step: 'Find/licence background footage', status: 'reuse approved channel clips; Pexels search when insufficient'}, {step: 'Generate title, description, tags, thumbnail brief', status: 'AI credential required'}, {step: 'Render MP4 and SRT with VideoRemakerStudio', status: 'local renderer integration required'}, {step: 'Policy, rights and quality review', status: 'must pass before upload'}, {step: 'Owner review', status: 'required'}, {step: 'Upload/schedule', status: 'YouTube OAuth required; publish disabled'}, {step: 'Channel metrics', status: 'monitor workflow'}], state: 'preflight-only until local renderer and credentials are connected'}}];"
+      },
+      "id": "52000000-0000-4000-8000-000000000002",
+      "name": "1. Select channel and source video",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        280,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const j = $json.job; const missing = []; if (!j.sourceVideo) missing.push('sourceVideo path'); if (!j.episodeTitle) missing.push('episodeTitle'); return [{json: {...$json, preflight: {ok: missing.length === 0, missing, message: missing.length ? 'Fill episode fields before running production.' : 'Inputs ready.'}}}];"
+      },
+      "id": "52000000-0000-4000-8000-000000000003",
+      "name": "2. Validate source, profile and episode fields",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        560,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{json: {...$json, aiPlan: {purpose: 'Preserve supplied narration; do not invent a new plot', tasks: ['summarize source transcript for an accurate description', 'propose title and tags in this channel voice', 'create thumbnail hook and scene keywords for stock search', 'flag factual claims, repetitive content and sensitive topics'], requires: 'OpenAI API credential or an approved AI integration', state: 'not run'}}}];"
+      },
+      "id": "52000000-0000-4000-8000-000000000004",
+      "name": "3. AI content package (credential required)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        840,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{json: {...$json, visuals: {firstChoice: 'approved reusable_backgrounds for this channel', fallback: 'search Pexels or another verified free-stock source if coverage is insufficient', requiredRecord: ['creator', 'source page', 'license/terms', 'checked date', 'local filename'], state: 'select footage and keep rights record'}}}];"
+      },
+      "id": "52000000-0000-4000-8000-000000000005",
+      "name": "4. Find background and record usage rights",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{json: {...$json, render: {tool: 'VideoRemakerStudio', outputs: ['final MP4', 'SRT', 'transcript text'], trimIntro: 'auto-detect greeting, inspect boundary', trimOutro: 'inspect ending and cut unrelated channel outro', subtitles: true, state: 'renderer service not connected to n8n yet'}}}];"
+      },
+      "id": "52000000-0000-4000-8000-000000000006",
+      "name": "5. Render with VideoRemakerStudio",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1400,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{json: {...$json, qualityGate: {checks: ['intro/outro removed from video and SRT', 'audio and last spoken line verified', 'visuals match narration and rights recorded', 'thumbnail/title/description match selected channel', 'no misleading claims or reused-content-only treatment'], result: 'awaiting generated files and manual sign-off', publishAutomatically: false}}}];"
+      },
+      "id": "52000000-0000-4000-8000-000000000007",
+      "name": "6. Policy, rights and quality gate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{json: {...$json, approval: {required: true, decision: 'pending', next: 'After review, configure YouTube OAuth and upload/scheduling workflow.'}, dashboard: {channel: $json.job.channelName, episode: $json.job.episodeTitle || '(not set)', status: 'Preflight only', actionRequired: 'Set source video and episode title; connect renderer and required credentials'}}}];"
+      },
+      "id": "52000000-0000-4000-8000-000000000008",
+      "name": "7. Owner review and episode dashboard row",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1960,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Start selected episode": {
+      "main": [
+        [
+          {
+            "node": "1. Select channel and source video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "1. Select channel and source video": {
+      "main": [
+        [
+          {
+            "node": "2. Validate source, profile and episode fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2. Validate source, profile and episode fields": {
+      "main": [
+        [
+          {
+            "node": "3. AI content package (credential required)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3. AI content package (credential required)": {
+      "main": [
+        [
+          {
+            "node": "4. Find background and record usage rights",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4. Find background and record usage rights": {
+      "main": [
+        [
+          {
+            "node": "5. Render with VideoRemakerStudio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "5. Render with VideoRemakerStudio": {
+      "main": [
+        [
+          {
+            "node": "6. Policy, rights and quality gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "6. Policy, rights and quality gate": {
+      "main": [
+        [
+          {
+            "node": "7. Owner review and episode dashboard row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "nodeGroups": [],
+  "versionId": "f6049125-57bd-4e5a-81fc-ee06b43e2a6d",
+  "versionCounter": 2,
+  "triggerCount": 0,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "versionMetadata": {
+    "name": null,
+    "description": null
+  }
+}

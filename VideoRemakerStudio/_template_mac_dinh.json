@@ -1,0 +1,63 @@
+{
+    "resolution": [
+        1920,
+        1080
+    ],
+    "bgm_path": "",
+    "bgm_volume": 10,
+    "run_whisper": true,
+    "whisper_model": "large-v3-turbo",
+    "whisper_device": "cuda",
+    "auto_trim_phrase": "",
+    "subtitle": {
+        "font_family": "Arial Narrow",
+        "font_size": 60,
+        "border_px": 5,
+        "margin_bottom": 50,
+        "color_text": "#ffff00",
+        "color_border": "#000000",
+        "color_bg": "#000000",
+        "bg_enabled": false,
+        "bg_opacity": 100,
+        "uppercase": false,
+        "letter_spacing": 2
+    },
+    "layers": [
+        {
+            "type": "cta_badge",
+            "path": "",
+            "x": 1618,
+            "y": 61,
+            "scale": 100,
+            "effect_type": "none",
+            "effect_intensity": 50,
+            "blend_mode": "normal",
+            "chroma_key": "none",
+            "is_loop": true
+        },
+        {
+            "type": "vignette",
+            "path": "",
+            "x": 0,
+            "y": 0,
+            "scale": 100,
+            "effect_type": "none",
+            "effect_intensity": 50,
+            "blend_mode": "normal",
+            "chroma_key": "none",
+            "is_loop": false
+        },
+        {
+            "type": "waveform",
+            "path": "",
+            "x": 30,
+            "y": 36,
+            "scale": 62,
+            "effect_type": "none",
+            "effect_intensity": 50,
+            "blend_mode": "screen",
+            "chroma_key": "none",
+            "is_loop": false
+        }
+    ]
+}

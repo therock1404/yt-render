@@ -1,0 +1,64 @@
+{
+  "updatedAt": "2026-12-03T15:01:23.000Z",
+  "createdAt": "2026-12-01T13:46:56.691Z",
+  "id": "FyRq38o1yojeUIUg",
+  "name": "YouTube - Episode production demo",
+  "description": null,
+  "active": false,
+  "isArchived": true,
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "4cb24c8c-cbd9-4df8-81a8-92874fafe319",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "jsCode": "const channel = { name: 'NhaMinhHaiNoi', topic: 'Chuyện đời sống và gia đình', episode: 'Demo - câu chuyện mới', stage: 'Đang kiểm tra đầu vào', ownerReviewRequired: true };\nconst checks = [\n  { task: 'Kiểm tra audio và bỏ intro/outro', status: 'Chờ xử lý' },\n  { task: 'Chọn video nền có quyền sử dụng', status: 'Chờ xử lý' },\n  { task: 'Dựng video, phụ đề và thumbnail', status: 'Chờ xử lý' },\n  { task: 'Rà soát chính sách và duyệt trước đăng', status: 'Bắt buộc duyệt' },\n  { task: 'Upload/lên lịch và theo dõi số liệu', status: 'Chưa kết nối YouTube' }\n];\nreturn [{ json: { channel, checks, demoOnly: true, note: 'Chưa có upload hoặc xuất bản tự động.' } }];"
+      },
+      "id": "8a438ac8-de70-49da-9164-c065c773daa4",
+      "name": "Episode status and review checklist",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        304,
+        112
+      ]
+    }
+  ],
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Episode status and review checklist",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "meta": null,
+  "nodeGroups": [],
+  "versionId": "fadcbd92-a000-43c5-bc48-a49f847ce905",
+  "versionCounter": 3,
+  "triggerCount": 0,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "versionMetadata": {
+    "name": null,
+    "description": null
+  }
+}

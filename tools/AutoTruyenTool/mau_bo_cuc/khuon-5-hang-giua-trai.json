@@ -1,0 +1,138 @@
+{
+  "name": "Khuôn tin thời sự · 5 hàng giữa trái (mặt người bên phải)",
+  "co_dinh": true,
+  "tach_dong": 1,
+  "G": {
+    "col": 640,
+    "dark": 120,
+    "pal": "do-den-vang",
+    "bg": "khong",
+    "font": "roboto",
+    "side": "left",
+    "align": "trai",
+    "guides": [
+      46,
+      640
+    ],
+    "guides_y": [
+      238,
+      598
+    ],
+    "co_dinh": true,
+    "tach_dong": 1
+  },
+  "lines": [
+    {
+      "cx": 330,
+      "cy": 274,
+      "w": 620,
+      "h": 74,
+      "size": 41,
+      "bg": "bo",
+      "bgc": [
+        215,
+        20,
+        26
+      ],
+      "fg": [
+        255,
+        255,
+        255
+      ],
+      "no_sc": true,
+      "caps": true,
+      "hug": true,
+      "align": "trai",
+      "pal": 0,
+      "seed": 3
+    },
+    {
+      "cx": 334,
+      "cy": 351,
+      "w": 612,
+      "h": 68,
+      "size": 57,
+      "bg": "khong",
+      "fg": [
+        255,
+        230,
+        0
+      ],
+      "sc": [
+        0,
+        0,
+        0
+      ],
+      "align": "trai",
+      "pal": 1,
+      "seed": 10
+    },
+    {
+      "cx": 334,
+      "cy": 428,
+      "w": 612,
+      "h": 68,
+      "size": 57,
+      "bg": "khong",
+      "fg": [
+        255,
+        230,
+        0
+      ],
+      "sc": [
+        0,
+        0,
+        0
+      ],
+      "align": "trai",
+      "pal": 1,
+      "seed": 11
+    },
+    {
+      "cx": 330,
+      "cy": 513,
+      "w": 620,
+      "h": 62,
+      "size": 44,
+      "bg": "khoi",
+      "bgc": [
+        255,
+        255,
+        255
+      ],
+      "fg": [
+        181,
+        18,
+        27
+      ],
+      "no_sc": true,
+      "hug": true,
+      "align": "trai",
+      "pal": 2,
+      "seed": 17
+    },
+    {
+      "cx": 334,
+      "cy": 580,
+      "w": 612,
+      "h": 40,
+      "size": 34,
+      "bg": "khong",
+      "fg": [
+        255,
+        255,
+        255
+      ],
+      "sc": [
+        0,
+        0,
+        0
+      ],
+      "align": "trai",
+      "pal": 3,
+      "seed": 24
+    }
+  ],
+  "anh_mo_ta": "News-thumbnail composition: the LEFT half of the frame (0%-52% of the width, 33%-85% of the height) is calm street / wall / car side with no faces, kept for five lines of text. The main action is center-right (about 58%-84% of the width) with faces at about 15%-35% of the height; a second group may stand on the far right (86%-98%). The top third above the text and the bottom 15% stay photo only.",
+  "anh": "khuon-5-hang-giua-trai.jpg"
+}

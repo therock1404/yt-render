@@ -1,0 +1,44 @@
+[
+  {
+    "id": "RHj2YG2oJu2iIb18",
+    "name": "YouTube Channel Registry",
+    "columns": [
+      {
+        "name": "channel_key",
+        "type": "string"
+      },
+      {
+        "name": "channel_slot",
+        "type": "string"
+      },
+      {
+        "name": "channel_name",
+        "type": "string"
+      },
+      {
+        "name": "folder_path",
+        "type": "string"
+      },
+      {
+        "name": "source_handle",
+        "type": "string"
+      },
+      {
+        "name": "source_url",
+        "type": "string"
+      },
+      {
+        "name": "description",
+        "type": "string"
+      },
+      {
+        "name": "source_channel_id",
+        "type": "string"
+      },
+      {
+        "name": "source_title",
+        "type": "string"
+      }
+    ]
+  }
+]

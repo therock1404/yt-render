@@ -1,0 +1,117 @@
+{
+  "updatedAt": "2026-12-04T13:28:12.000Z",
+  "createdAt": "2026-12-04T09:22:33.701Z",
+  "id": "oVWw5WEVkEsGBCZA",
+  "name": "Kiểm thử — Pilot kênh 12 (tạm)",
+  "description": "Kiểm thử nội bộ video10phút kênh12 từ clip đã chuẩn bị; gọi nguyên quy trình sản xuất và QC, không upload.",
+  "active": false,
+  "isArchived": true,
+  "nodes": [
+    {
+      "id": "95fe9134-ee9f-4ed8-a0b9-333d240a4243",
+      "name": "Bắt đầu pilot đã chuẩn bị",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "2bf5ead4-208a-4013-a4c7-2aa7e249940c",
+      "name": "Xếp hàng pilot kênh 12",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        272,
+        128
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:9282/queue/enqueue",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({channel_key:\"kenh-12\",episode:\"Video01\",revision:\"pilot10m\",execution_id:$execution.id,request_source:\"authorized_10_minute_pilot\"}) }}",
+        "options": {
+          "timeout": 60000
+        }
+      }
+    },
+    {
+      "id": "956f5ca7-b6ac-4d64-992d-52e1fca644cc",
+      "name": "Chạy quy trình sản xuất hiện hành",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        496,
+        128
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "cash2S0DEQE9n630",
+          "cachedResultName": "YouTube — Tác vụ sản xuất video (nội bộ)"
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Bắt đầu pilot đã chuẩn bị": {
+      "main": [
+        [
+          {
+            "node": "Xếp hàng pilot kênh 12",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Xếp hàng pilot kênh 12": {
+      "main": [
+        [
+          {
+            "node": "Chạy quy trình sản xuất hiện hành",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodeGroups": [
+    {
+      "id": "a223aad8-becd-422a-b6ac-ae44d76708d2",
+      "name": "Thử quy trình sản xuất",
+      "nodeIds": [
+        "2bf5ead4-208a-4013-a4c7-2aa7e249940c",
+        "956f5ca7-b6ac-4d64-992d-52e1fca644cc"
+      ],
+      "description": "Pilot khoảng10phút từ đầu vào cục bộ đã chuẩn bị; giữ hàng đợi PC và toàn bộ QC."
+    }
+  ],
+  "versionId": "8e700a94-d111-46c1-8542-01737320ea61",
+  "versionCounter": 1,
+  "triggerCount": 0,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "versionMetadata": {
+    "name": null,
+    "description": null
+  }
+}

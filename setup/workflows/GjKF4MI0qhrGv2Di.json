@@ -1,0 +1,276 @@
+{
+  "updatedAt": "2026-12-03T15:01:15.000Z",
+  "createdAt": "2026-12-02T03:49:21.625Z",
+  "id": "GjKF4MI0qhrGv2Di",
+  "name": "Kênh 2 — kiểm tra Cent bằng n8n",
+  "description": "Đọc phiên bản Chrome DevTools Protocol và danh sách tab của Cent portable kênh 2 qua localhost.",
+  "active": false,
+  "isArchived": true,
+  "nodes": [
+    {
+      "id": "debae70f-862f-472d-851d-a34ef30d9274",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "4953a06e-a037-40ac-882f-1718c1caa68e",
+      "name": "Kiểm tra browser worker",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://127.0.0.1:9278/health",
+        "authentication": "none",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "6f55b03e-5fc4-4419-bfbe-55625830499e",
+      "name": "Đọc trạng thái YouTube",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        896,
+        180
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://127.0.0.1:9278/page/status",
+        "authentication": "none",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "8e2e5f20-ccb6-47c3-8ff0-056c904f7243",
+      "name": "Mở trang chọn kênh",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        448,
+        180
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:9278/channel/setup-page",
+        "authentication": "none",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "d76c59c0-f9e1-4efa-9cad-f317b398ba18",
+      "name": "Chờ YouTube tải",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        672,
+        180
+      ],
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 5,
+        "unit": "seconds"
+      },
+      "webhookId": "c7ad7c0e-3912-4f1f-bb4d-64c2b9c96db0"
+    },
+    {
+      "id": "1fd65f75-3e43-4edf-ae61-7ce00900351c",
+      "name": "Mở biểu mẫu tạo kênh",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1120,
+        180
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:9278/channel/open-create-form",
+        "authentication": "none",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "0a707db8-91ed-4d52-9103-f4976fbf50a7",
+      "name": "Chờ biểu mẫu tạo kênh",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1344,
+        180
+      ],
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 3,
+        "unit": "seconds"
+      },
+      "webhookId": "dcf40850-01d6-4dc2-94ed-54c94dd1d3be"
+    },
+    {
+      "id": "6b33b86d-c519-4305-ab6a-42f0c0ec0373",
+      "name": "Đọc biểu mẫu tạo kênh",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1568,
+        180
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://127.0.0.1:9278/page/status",
+        "authentication": "none",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Kiểm tra browser worker",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kiểm tra browser worker": {
+      "main": [
+        [
+          {
+            "node": "Mở trang chọn kênh",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mở trang chọn kênh": {
+      "main": [
+        [
+          {
+            "node": "Chờ YouTube tải",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chờ YouTube tải": {
+      "main": [
+        [
+          {
+            "node": "Đọc trạng thái YouTube",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Đọc trạng thái YouTube": {
+      "main": [
+        [
+          {
+            "node": "Mở biểu mẫu tạo kênh",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mở biểu mẫu tạo kênh": {
+      "main": [
+        [
+          {
+            "node": "Chờ biểu mẫu tạo kênh",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chờ biểu mẫu tạo kênh": {
+      "main": [
+        [
+          {
+            "node": "Đọc biểu mẫu tạo kênh",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodeGroups": [
+    {
+      "id": "kenh2_browser_setup",
+      "name": "Thiết lập kênh 2 qua Cent",
+      "nodeIds": [
+        "4953a06e-a037-40ac-882f-1718c1caa68e",
+        "8e2e5f20-ccb6-47c3-8ff0-056c904f7243",
+        "d76c59c0-f9e1-4efa-9cad-f317b398ba18",
+        "6f55b03e-5fc4-4419-bfbe-55625830499e",
+        "1fd65f75-3e43-4edf-ae61-7ce00900351c",
+        "0a707db8-91ed-4d52-9103-f4976fbf50a7",
+        "6b33b86d-c519-4305-ab6a-42f0c0ec0373"
+      ],
+      "description": "Kiểm tra phiên Cent, mở trang tạo kênh và đọc biểu mẫu trước khi điền."
+    }
+  ],
+  "versionId": "f9933c3a-ab55-4fb0-87f8-b541812335c4",
+  "versionCounter": 4,
+  "triggerCount": 0,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "versionMetadata": {
+    "name": null,
+    "description": null
+  }
+}

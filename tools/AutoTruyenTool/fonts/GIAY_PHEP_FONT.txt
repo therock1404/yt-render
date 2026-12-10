@@ -1,0 +1,10 @@
+Các font trong thư mục này lấy từ Google Fonts, dùng giấy phép SIL Open Font License 1.1
+(xem OFL-LICENSE.txt): được dùng miễn phí, kể cả cho video và thumbnail kiếm tiền.
+Font: Alfa Slab One, Anton, Baloo 2, Bangers, Barlow Condensed, Be Vietnam Pro, Big Shoulders Display,
+Chakra Petch, Dancing Script, Encode Sans Condensed, Lexend, Lobster, Merriweather, Montserrat,
+Noto Serif, Nunito, Oswald, Pacifico, Patrick Hand, Pattaya, Paytone One, Playfair Display,
+Roboto Condensed, Saira Condensed, Sigmar One, Yeseva One.
+
+PoppinsVN-*.ttf (thêm 05/11/2026): font Poppins (Copyright 2020 The Poppins Project Authors, SIL OFL 1.1)
+cộng các chữ tiếng Việt còn thiếu lấy từ Be Vietnam Pro (Copyright The Be Vietnam Pro Project Authors, SIL OFL 1.1).
+Poppins gốc của Google không có ơ, ư, ạ, ả, ế, ộ… nên tool ghép thành "Poppins VN". Dùng tự do, kể cả thương mại.

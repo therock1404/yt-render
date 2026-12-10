@@ -1,0 +1,25 @@
+﻿VIDEO REMAKER STUDIO — BẢN ĐÓNG GÓI (GIẢI NÉN LÀ CHẠY)
+=========================================================
+
+CÀI ĐẶT TRÊN MÁY MỚI
+1. Chép NGUYÊN thư mục "VideoRemakerStudio" sang máy mới (nên để ổ có nhiều chỗ trống, ví dụ D:\VideoRemakerStudio).
+   Không cần cài Python, không cần mạng, không cần quyền Admin.
+2. Bấm đúp "Tao_Shortcut_Desktop.bat" (1 lần) để có biểu tượng trên Desktop.
+3. Mở tool: bấm biểu tượng "Video Remaker Studio" hoặc bấm đúp "Chay_Tool.bat".
+4. Lần đầu mở: chọn lại "Thư mục Video Nền" ở tab Quản lý Hàng Đợi (máy mới ổ đĩa khác).
+
+YÊU CẦU MÁY
+- Windows 10 / 11 bản 64-bit.
+- Card NVIDIA + driver mới (khuyên dùng): Whisper nghe nhanh + render bằng GPU (NVENC).
+  Không có card NVIDIA tool vẫn chạy: Whisper nghe bằng CPU, render bằng CPU (chậm hơn nhiều).
+- Ổ cứng: tool chiếm ~4.7 GB, mỗi video đang làm cần thêm ~5-20 GB tạm trong _work_temp (tự dọn khi xong).
+
+NẾU TOOL KHÔNG MỞ
+- Bấm đúp "Chay_Tool_Debug.bat" để xem lỗi trong cửa sổ đen, chụp màn hình gửi hỗ trợ.
+
+THÀNH PHẦN
+- python\        : Python 3.11 + thư viện (PySide6, faster-whisper, CUDA) chạy tại chỗ.
+- models\        : Model Whisper large-v3-turbo (nghe chép phụ đề), không phải tải lại.
+- ffmpeg.exe     : bộ xử lý video/âm thanh.
+- config.json    : cài đặt (tone, tốc độ, âm lượng, giới hạn CPU 40%...).
+- _template_mac_dinh.json : mẫu Canva mặc định.

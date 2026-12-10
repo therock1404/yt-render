@@ -1,0 +1,1030 @@
+{
+  "updatedAt": "2026-12-04T08:46:31.717Z",
+  "createdAt": "2026-12-03T16:57:15.673Z",
+  "id": "jGsOZgXg4HJaVNZl",
+  "name": "YouTube — Quản lý dữ liệu kênh (nội bộ)",
+  "description": "API nội bộ đọc/ghi trực tiếp bảng YouTube Channel Registry cho worker và giao diện quản lý, không có kho JSON dự phòng.",
+  "active": false,
+  "isArchived": false,
+  "nodes": [
+    {
+      "id": "d31200df-d903-4eaf-b247-df83e72ce488",
+      "name": "Đọc Registry qua API nội bộ",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "youtube-channel-registry",
+        "responseMode": "responseNode",
+        "options": {
+          "ipWhitelist": "127.0.0.1,::1,::ffff:127.0.0.1"
+        }
+      },
+      "webhookId": "72aecd2a-85ee-4f73-8707-3414d97e7c26"
+    },
+    {
+      "id": "146ec47c-28a1-4851-9660-0ad24b6f1b98",
+      "name": "Đọc toàn bộ Data Table",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        272,
+        128
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "RHj2YG2oJu2iIb18",
+          "cachedResultName": "YouTube Channel Registry"
+        },
+        "returnAll": true
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "de911ba9-d328-402d-80a1-9fc7526c2495",
+      "name": "Gói các hàng Registry",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        496,
+        128
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{json:{rows:$input.all().map(i=>i.json).filter(r=>r.id!==undefined),table_id:'RHj2YG2oJu2iIb18',storage:'n8n Data Table: YouTube Channel Registry'}}];"
+      }
+    },
+    {
+      "id": "47cf32ae-8346-44eb-b719-a0d6bc63938d",
+      "name": "Trả danh sách từ Data Table",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        720,
+        128
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "cd33a455-9041-451a-9eab-95dde4e3f1f2",
+      "name": "Lưu Registry qua API nội bộ",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        224
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "youtube-channel-registry-update",
+        "responseMode": "responseNode",
+        "options": {
+          "ipWhitelist": "127.0.0.1,::1,::ffff:127.0.0.1"
+        }
+      },
+      "webhookId": "0b84d3b5-d12e-4cc9-8418-efae68efeaa3"
+    },
+    {
+      "id": "c6248563-1205-454b-9059-bbbc3d8375ad",
+      "name": "Kiểm tra dữ liệu cập nhật",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        272,
+        352
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "if($json.headers?.origin) throw new Error('Backend requests only');\nconst b=$json.body, allowed=[\"youtube_channel_id\",\"youtube_handle\",\"connection_status\",\"production_enabled\",\"upload_enabled\",\"monitor_enabled\"];\nif(!b || !Number.isInteger(b.row_id) || b.row_id<1 || typeof b.expected_updated_at!=='string' || !b.values || typeof b.values!=='object') throw new Error('Invalid row update');\nif(Object.keys(b.values).some(k=>!allowed.includes(k))||allowed.some(k=>!(k in b.values))) throw new Error('Invalid fields');\nfor(const k of allowed)if(k.endsWith('_enabled')?typeof b.values[k]!=='boolean':typeof b.values[k]!=='string') throw new Error('Invalid value type');\nif(b.values.youtube_channel_id&&!/^UC[\\w-]{22}$/.test(b.values.youtube_channel_id))throw new Error('Invalid channel ID');\nif(b.values.youtube_handle&&(!b.values.youtube_handle.startsWith('@')||/\\s/.test(b.values.youtube_handle)))throw new Error('Invalid handle');\nreturn [{json:b}];"
+      }
+    },
+    {
+      "id": "9119e9c4-36f8-47ba-818f-545efd0ecd65",
+      "name": "Cập nhật đúng hàng và phiên bản",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        496,
+        352
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "RHj2YG2oJu2iIb18",
+          "cachedResultName": "YouTube Channel Registry"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.row_id.toString() }}"
+            },
+            {
+              "keyName": "updatedAt",
+              "condition": "eq",
+              "keyValue": "={{ $json.expected_updated_at }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "youtube_channel_id": "={{ $json.values.youtube_channel_id }}",
+            "youtube_handle": "={{ $json.values.youtube_handle }}",
+            "connection_status": "={{ $json.values.connection_status }}",
+            "production_enabled": "={{ $json.values.production_enabled }}",
+            "upload_enabled": "={{ $json.values.upload_enabled }}",
+            "monitor_enabled": "={{ $json.values.monitor_enabled }}"
+          }
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "42b79a8e-db6e-4bf1-aa4d-a91c59405a3c",
+      "name": "Trả kết quả lưu",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        720,
+        352
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json.id ? {updated:true,row:$json} : {error:'Registry changed; reload before saving'}) }}",
+        "options": {
+          "responseCode": "={{ $json.id ? 200 : 409 }}"
+        }
+      }
+    },
+    {
+      "id": "d7571798-9168-4023-b943-06a33b2a3b52",
+      "name": "Tiếp nhận kênh mới",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        600
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "youtube-channel-registry-create",
+        "responseMode": "responseNode",
+        "options": {
+          "ipWhitelist": "127.0.0.1,::1,::ffff:127.0.0.1"
+        }
+      },
+      "webhookId": "3ddac7d7-efc5-4ac9-814b-e34e9797312c"
+    },
+    {
+      "id": "31a64d0c-7ec8-4800-a895-ceecaa1a7611",
+      "name": "Đọc Registry trước khi thêm kênh",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        220,
+        600
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "RHj2YG2oJu2iIb18"
+        },
+        "returnAll": true
+      }
+    },
+    {
+      "id": "f4661133-7369-46ba-854f-5e268ad0b5d2",
+      "name": "Kiểm tra kênh mới và nguồn trùng",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        600
+      ],
+      "parameters": {
+        "jsCode": "if($('Tiếp nhận kênh mới').first().json.headers?.origin)throw new Error('Backend requests only');\nconst r=$('Tiếp nhận kênh mới').first().json.body?.row;\nconst schema=[{\"name\":\"accent\",\"type\":\"string\"},{\"name\":\"active\",\"type\":\"boolean\"},{\"name\":\"audience\",\"type\":\"string\"},{\"name\":\"background\",\"type\":\"string\"},{\"name\":\"brand_banner_path\",\"type\":\"string\"},{\"name\":\"brand_logo_path\",\"type\":\"string\"},{\"name\":\"brand_watermark_path\",\"type\":\"string\"},{\"name\":\"channel_key\",\"type\":\"string\"},{\"name\":\"channel_name\",\"type\":\"string\"},{\"name\":\"channel_slot\",\"type\":\"string\"},{\"name\":\"color\",\"type\":\"string\"},{\"name\":\"connection_status\",\"type\":\"string\"},{\"name\":\"description\",\"type\":\"string\"},{\"name\":\"fit\",\"type\":\"string\"},{\"name\":\"folder_path\",\"type\":\"string\"},{\"name\":\"handle\",\"type\":\"string\"},{\"name\":\"logo\",\"type\":\"string\"},{\"name\":\"monitor_enabled\",\"type\":\"boolean\"},{\"name\":\"oauth_credential_name\",\"type\":\"string\"},{\"name\":\"pilot\",\"type\":\"string\"},{\"name\":\"pilot_status\",\"type\":\"string\"},{\"name\":\"production_enabled\",\"type\":\"boolean\"},{\"name\":\"profile_path\",\"type\":\"string\"},{\"name\":\"proof\",\"type\":\"string\"},{\"name\":\"source\",\"type\":\"string\"},{\"name\":\"source_ai_label_ratio_map\",\"type\":\"string\"},{\"name\":\"source_peak_views_map\",\"type\":\"number\"},{\"name\":\"source_recent_upload_map\",\"type\":\"string\"},{\"name\":\"source_subscribers_map\",\"type\":\"number\"},{\"name\":\"tagline\",\"type\":\"string\"},{\"name\":\"thumbnail_guide_path\",\"type\":\"string\"},{\"name\":\"tone\",\"type\":\"string\"},{\"name\":\"topic\",\"type\":\"string\"},{\"name\":\"upload_enabled\",\"type\":\"boolean\"},{\"name\":\"url\",\"type\":\"string\"},{\"name\":\"youtube_channel_id\",\"type\":\"string\"},{\"name\":\"youtube_handle\",\"type\":\"string\"},{\"name\":\"source_channel_id\",\"type\":\"string\"},{\"name\":\"source_selection_mode\",\"type\":\"string\"},{\"name\":\"setup_run_id\",\"type\":\"string\"},{\"name\":\"brand_status\",\"type\":\"string\"}];\nif(!r||Object.keys(r).some(k=>!schema.some(c=>c.name===k)))throw new Error('Invalid Registry fields');\nfor(const c of schema)if(typeof r[c.name]!==c.type)throw new Error('Invalid field '+c.name);\nif(!/^kenh-\\d+$/.test(r.channel_key)||!/^kênh \\d+$/.test(r.channel_slot)||r.channel_key.slice(5)!==r.channel_slot.slice(5))throw new Error('Invalid channel allocation');\nif(!/^UC[\\w-]{22}$/.test(r.source_channel_id)||!['auto_unique','user_template'].includes(r.source_selection_mode)||!/^([a-f0-9]{24})$/.test(r.setup_run_id)||r.brand_status!=='qc_passed')throw new Error('Unverified setup');\nconst rows=$input.all().map(i=>i.json).filter(v=>v.id!==undefined), norm=s=>String(s||'').normalize('NFKC').trim().toLowerCase();\nif(rows.some(v=>v.channel_key===r.channel_key||v.channel_slot===r.channel_slot||norm(v.channel_name)===norm(r.channel_name)))throw new Error('Channel key, slot or name already used');\nif(r.source_selection_mode==='auto_unique'&&rows.some(v=>(v.source_channel_id&&v.source_channel_id===r.source_channel_id)||norm(v.url)===norm(r.url)||(r.handle&&norm(v.handle)===norm(r.handle))))throw new Error('Auto-selected source is already used');\nconst folder=r.folder_path.replace(/\\\\/g,'/').toLowerCase(), expected='c:/users/pc/desktop/youtube/list_channel/'+r.channel_slot.toLowerCase();\nif(folder!==expected||r.profile_path.replace(/\\\\/g,'/').toLowerCase()!==expected+'/channel_profile.md')throw new Error('Invalid channel path');\nif(!r.channel_name.trim()||!r.topic.trim()||!r.description.trim()||r.upload_enabled||r.monitor_enabled||r.youtube_channel_id||r.youtube_handle||r.oauth_credential_name)throw new Error('Invalid initial channel state');\nreturn [{json:r}];"
+      }
+    },
+    {
+      "id": "80220269-fa6c-4eb8-b796-d5a4d2883f78",
+      "name": "Thêm kênh vào Data Table chung",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        600
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "RHj2YG2oJu2iIb18"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "accent": "={{ $json.accent }}",
+            "active": "={{ $json.active }}",
+            "audience": "={{ $json.audience }}",
+            "background": "={{ $json.background }}",
+            "brand_banner_path": "={{ $json.brand_banner_path }}",
+            "brand_logo_path": "={{ $json.brand_logo_path }}",
+            "brand_watermark_path": "={{ $json.brand_watermark_path }}",
+            "channel_key": "={{ $json.channel_key }}",
+            "channel_name": "={{ $json.channel_name }}",
+            "channel_slot": "={{ $json.channel_slot }}",
+            "color": "={{ $json.color }}",
+            "connection_status": "={{ $json.connection_status }}",
+            "description": "={{ $json.description }}",
+            "fit": "={{ $json.fit }}",
+            "folder_path": "={{ $json.folder_path }}",
+            "handle": "={{ $json.handle }}",
+            "logo": "={{ $json.logo }}",
+            "monitor_enabled": "={{ $json.monitor_enabled }}",
+            "oauth_credential_name": "={{ $json.oauth_credential_name }}",
+            "pilot": "={{ $json.pilot }}",
+            "pilot_status": "={{ $json.pilot_status }}",
+            "production_enabled": "={{ $json.production_enabled }}",
+            "profile_path": "={{ $json.profile_path }}",
+            "proof": "={{ $json.proof }}",
+            "source": "={{ $json.source }}",
+            "source_ai_label_ratio_map": "={{ $json.source_ai_label_ratio_map }}",
+            "source_peak_views_map": "={{ $json.source_peak_views_map }}",
+            "source_recent_upload_map": "={{ $json.source_recent_upload_map }}",
+            "source_subscribers_map": "={{ $json.source_subscribers_map }}",
+            "tagline": "={{ $json.tagline }}",
+            "thumbnail_guide_path": "={{ $json.thumbnail_guide_path }}",
+            "tone": "={{ $json.tone }}",
+            "topic": "={{ $json.topic }}",
+            "upload_enabled": "={{ $json.upload_enabled }}",
+            "url": "={{ $json.url }}",
+            "youtube_channel_id": "={{ $json.youtube_channel_id }}",
+            "youtube_handle": "={{ $json.youtube_handle }}",
+            "source_channel_id": "={{ $json.source_channel_id }}",
+            "source_selection_mode": "={{ $json.source_selection_mode }}",
+            "setup_run_id": "={{ $json.setup_run_id }}",
+            "brand_status": "={{ $json.brand_status }}"
+          },
+          "schema": [
+            {
+              "id": "accent",
+              "displayName": "accent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "active",
+              "displayName": "active",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "boolean",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "audience",
+              "displayName": "audience",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "background",
+              "displayName": "background",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "brand_banner_path",
+              "displayName": "brand_banner_path",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "brand_logo_path",
+              "displayName": "brand_logo_path",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "brand_watermark_path",
+              "displayName": "brand_watermark_path",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "channel_key",
+              "displayName": "channel_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "channel_name",
+              "displayName": "channel_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "channel_slot",
+              "displayName": "channel_slot",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "color",
+              "displayName": "color",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "connection_status",
+              "displayName": "connection_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "description",
+              "displayName": "description",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "fit",
+              "displayName": "fit",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "folder_path",
+              "displayName": "folder_path",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "handle",
+              "displayName": "handle",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "logo",
+              "displayName": "logo",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "monitor_enabled",
+              "displayName": "monitor_enabled",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "boolean",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "oauth_credential_name",
+              "displayName": "oauth_credential_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "pilot",
+              "displayName": "pilot",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "pilot_status",
+              "displayName": "pilot_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "production_enabled",
+              "displayName": "production_enabled",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "boolean",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "profile_path",
+              "displayName": "profile_path",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "proof",
+              "displayName": "proof",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source_ai_label_ratio_map",
+              "displayName": "source_ai_label_ratio_map",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source_peak_views_map",
+              "displayName": "source_peak_views_map",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source_recent_upload_map",
+              "displayName": "source_recent_upload_map",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source_subscribers_map",
+              "displayName": "source_subscribers_map",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "tagline",
+              "displayName": "tagline",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "thumbnail_guide_path",
+              "displayName": "thumbnail_guide_path",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "tone",
+              "displayName": "tone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "topic",
+              "displayName": "topic",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "upload_enabled",
+              "displayName": "upload_enabled",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "boolean",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "url",
+              "displayName": "url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "youtube_channel_id",
+              "displayName": "youtube_channel_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "youtube_handle",
+              "displayName": "youtube_handle",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source_channel_id",
+              "displayName": "source_channel_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source_selection_mode",
+              "displayName": "source_selection_mode",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "setup_run_id",
+              "displayName": "setup_run_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "brand_status",
+              "displayName": "brand_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "33a5867f-38a1-4ee0-b071-c8562b9918bd",
+      "name": "Trả kênh mới đã lưu",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        880,
+        600
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "4f9d44a4-65c0-4ef5-a97d-6ddd1d94934e",
+      "name": "Tiếp nhận sửa nhận diện",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        850
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "youtube-channel-registry-brand-update",
+        "responseMode": "responseNode",
+        "options": {
+          "ipWhitelist": "127.0.0.1,::1,::ffff:127.0.0.1"
+        }
+      },
+      "webhookId": "13f5560a-e11c-419f-9e5d-1866db626c29"
+    },
+    {
+      "id": "03fd3ee0-9685-4618-a320-f957d652dcce",
+      "name": "Đọc Registry trước khi sửa nhận diện",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        220,
+        850
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "RHj2YG2oJu2iIb18",
+          "cachedResultName": "YouTube Channel Registry"
+        },
+        "returnAll": true
+      }
+    },
+    {
+      "id": "b964b81c-07b0-4d23-a1e0-98bfdc44f462",
+      "name": "Kiểm tra sửa tên và nhận diện",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        850
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "if($('Tiếp nhận sửa nhận diện').first().json.headers?.origin)throw new Error('Backend requests only');\nconst b=$('Tiếp nhận sửa nhận diện').first().json.body, allowed=[\"channel_name\",\"topic\",\"audience\",\"tone\",\"description\",\"tagline\",\"color\",\"accent\",\"logo\",\"background\",\"pilot\",\"pilot_status\",\"brand_status\"];\nif(!b||!Number.isInteger(b.row_id)||b.row_id<1||typeof b.expected_updated_at!=='string'||!b.expected_updated_at||!b.values||Array.isArray(b.values))throw new Error('Invalid brand update');\nif(Object.keys(b.values).length!==allowed.length||Object.keys(b.values).some(k=>!allowed.includes(k))||allowed.some(k=>typeof b.values[k]!=='string'||!b.values[k].trim()))throw new Error('Invalid brand fields');\nif(!/^#[0-9a-f]{6}$/i.test(b.values.color)||!/^#[0-9a-f]{6}$/i.test(b.values.accent)||b.values.brand_status!=='qc_passed'||b.values.pilot_status!=='profile_and_brand_ready')throw new Error('Invalid brand status or colors');\nconst ideas=JSON.parse(b.values.pilot);if(!Array.isArray(ideas)||ideas.length<5||ideas.some(v=>typeof v!=='string'||!v.trim()))throw new Error('Invalid content plan');\nconst rows=$input.all().map(i=>i.json), row=rows.find(r=>r.id===b.row_id), norm=s=>String(s||'').normalize('NFKC').trim().toLowerCase();\nif(!row||row.channel_key!==b.channel_key||row.updatedAt!==b.expected_updated_at)throw new Error('Registry changed; reload before saving');\nif(rows.some(r=>r.id!==row.id&&norm(r.channel_name)===norm(b.values.channel_name)))throw new Error('Channel name already used');\nreturn [{json:b}];"
+      }
+    },
+    {
+      "id": "63c98cbd-0451-4362-9659-f1ab505d31bb",
+      "name": "Lưu nhận diện đúng hàng và phiên bản",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        850
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "RHj2YG2oJu2iIb18",
+          "cachedResultName": "YouTube Channel Registry"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.row_id.toString() }}"
+            },
+            {
+              "keyName": "updatedAt",
+              "condition": "eq",
+              "keyValue": "={{ $json.expected_updated_at }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "channel_name": "={{ $json.values.channel_name }}",
+            "topic": "={{ $json.values.topic }}",
+            "audience": "={{ $json.values.audience }}",
+            "tone": "={{ $json.values.tone }}",
+            "description": "={{ $json.values.description }}",
+            "tagline": "={{ $json.values.tagline }}",
+            "color": "={{ $json.values.color }}",
+            "accent": "={{ $json.values.accent }}",
+            "logo": "={{ $json.values.logo }}",
+            "background": "={{ $json.values.background }}",
+            "pilot": "={{ $json.values.pilot }}",
+            "pilot_status": "={{ $json.values.pilot_status }}",
+            "brand_status": "={{ $json.values.brand_status }}"
+          }
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "b0f95897-7828-4771-88c2-27f525fcf74e",
+      "name": "Trả nhận diện đã lưu",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        880,
+        850
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json.id ? {updated:true,row:$json} : {error:'Registry changed; reload before saving'}) }}",
+        "options": {
+          "responseCode": "={{ $json.id ? 200 : 409 }}"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Đọc Registry qua API nội bộ": {
+      "main": [
+        [
+          {
+            "node": "Đọc toàn bộ Data Table",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Đọc toàn bộ Data Table": {
+      "main": [
+        [
+          {
+            "node": "Gói các hàng Registry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gói các hàng Registry": {
+      "main": [
+        [
+          {
+            "node": "Trả danh sách từ Data Table",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lưu Registry qua API nội bộ": {
+      "main": [
+        [
+          {
+            "node": "Kiểm tra dữ liệu cập nhật",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kiểm tra dữ liệu cập nhật": {
+      "main": [
+        [
+          {
+            "node": "Cập nhật đúng hàng và phiên bản",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cập nhật đúng hàng và phiên bản": {
+      "main": [
+        [
+          {
+            "node": "Trả kết quả lưu",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tiếp nhận kênh mới": {
+      "main": [
+        [
+          {
+            "node": "Đọc Registry trước khi thêm kênh",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Đọc Registry trước khi thêm kênh": {
+      "main": [
+        [
+          {
+            "node": "Kiểm tra kênh mới và nguồn trùng",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kiểm tra kênh mới và nguồn trùng": {
+      "main": [
+        [
+          {
+            "node": "Thêm kênh vào Data Table chung",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Thêm kênh vào Data Table chung": {
+      "main": [
+        [
+          {
+            "node": "Trả kênh mới đã lưu",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tiếp nhận sửa nhận diện": {
+      "main": [
+        [
+          {
+            "node": "Đọc Registry trước khi sửa nhận diện",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Đọc Registry trước khi sửa nhận diện": {
+      "main": [
+        [
+          {
+            "node": "Kiểm tra sửa tên và nhận diện",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kiểm tra sửa tên và nhận diện": {
+      "main": [
+        [
+          {
+            "node": "Lưu nhận diện đúng hàng và phiên bản",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lưu nhận diện đúng hàng và phiên bản": {
+      "main": [
+        [
+          {
+            "node": "Trả nhận diện đã lưu",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodeGroups": [
+    {
+      "id": "987efe08-280a-4b4b-8e5b-89b900def8ef",
+      "name": "Đọc danh sách chung",
+      "nodeIds": [
+        "146ec47c-28a1-4851-9660-0ad24b6f1b98",
+        "de911ba9-d328-402d-80a1-9fc7526c2495",
+        "47cf32ae-8346-44eb-b719-a0d6bc63938d"
+      ],
+      "description": "Trả danh sách kênh hiện tại trực tiếp từ Data Table."
+    },
+    {
+      "id": "f2e9ea04-1943-4c29-b83b-4cdd25a05422",
+      "name": "Lưu cấu hình kênh",
+      "nodeIds": [
+        "c6248563-1205-454b-9059-bbbc3d8375ad",
+        "9119e9c4-36f8-47ba-818f-545efd0ecd65",
+        "42b79a8e-db6e-4bf1-aa4d-a91c59405a3c"
+      ],
+      "description": "Cập nhật tài khoản và cờ vận hành đúng hàng, có kiểm tra phiên bản."
+    },
+    {
+      "id": "27513476-ab21-45c1-b690-ee00fde70c28",
+      "name": "Đăng ký kênh mới",
+      "nodeIds": [
+        "31a64d0c-7ec8-4800-a895-ceecaa1a7611",
+        "f4661133-7369-46ba-854f-5e268ad0b5d2",
+        "80220269-fa6c-4eb8-b796-d5a4d2883f78",
+        "33a5867f-38a1-4ee0-b071-c8562b9918bd"
+      ],
+      "description": "Chặn trùng khóa, tên và nguồn tự chọn; chỉ nhận bộ nhận diện đã qua QC."
+    },
+    {
+      "id": "092173f5-d5f4-406e-9705-228cce380917",
+      "name": "Cập nhật nhận diện",
+      "nodeIds": [
+        "03fd3ee0-9685-4618-a320-f957d652dcce",
+        "b964b81c-07b0-4d23-a1e0-98bfdc44f462",
+        "63c98cbd-0451-4362-9659-f1ab505d31bb",
+        "b0f95897-7828-4771-88c2-27f525fcf74e"
+      ],
+      "description": "Sửa hồ sơ và nhận diện đã QC; giữ khóa kênh, nguồn, đường dẫn và tài khoản, kiểm tra phiên bản."
+    }
+  ],
+  "versionId": "06487878-4a67-47a4-97c8-8c3fe4505c65",
+  "versionCounter": 3,
+  "triggerCount": 4,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "versionMetadata": {
+    "name": "Cập nhật thương hiệu vào bảng chung",
+    "description": "Bốn tuyến API độc lập có bốn trigger không thể gộp nhóm; mỗi tuyến đã gom một nhóm xử lý. Thêm sửa nhận diện với kiểm tra phiên bản và whitelist trường."
+  }
+}

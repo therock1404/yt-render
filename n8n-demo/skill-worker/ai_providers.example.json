@@ -1,0 +1,12 @@
+{
+  "_help": "order = thứ tự thử provider. Provider hết hạn mức, lỗi xác thực hoặc chưa cài sẽ được bỏ qua để thử provider kế tiếp. auth: 'login' dùng phiên đăng nhập sẵn của CLI; 'api_key' đọc key từ biến môi trường api_key_env (không ghi key vào file này). stages: ghi đè thứ tự cho từng công đoạn (analyze, footage, produce, qc, source-analysis, brand, brand-qc).",
+  "order": ["codex", "claude", "gemini"],
+  "stages": {
+    "qc": ["claude", "codex", "gemini"]
+  },
+  "providers": {
+    "codex":  {"enabled": true,  "command": "codex.exe", "model": "gpt-6-sol",         "auth": "login",   "api_key_env": "CODEX_API_KEY"},
+    "claude": {"enabled": true,  "command": "claude",    "model": "claude-sonnet-5-5", "auth": "api_key", "api_key_env": "ANTHROPIC_API_KEY"},
+    "gemini": {"enabled": true,  "command": "gemini",    "model": "gemini-2.5-pro",    "auth": "api_key", "api_key_env": "GEMINI_API_KEY"}
+  }
+}

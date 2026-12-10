@@ -1,0 +1,102 @@
+{
+  "updatedAt": "2026-12-03T15:01:18.000Z",
+  "createdAt": "2026-12-01T15:16:27.486Z",
+  "id": "CnAnlFdxzBa7SnFt",
+  "name": "Kênh 2 — lưu hồ sơ vào registry",
+  "description": "Lưu hoặc cập nhật tên, chủ đề, folder và trạng thái kết nối của kênh 2 trong registry trung tâm.",
+  "active": false,
+  "isArchived": true,
+  "nodes": [
+    {
+      "id": "76e0acf4-09d0-4e6d-834b-8d5404f97eb7",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "ac5f8edf-3595-4791-bab1-ac1b8e6ae318",
+      "name": "Upsert kênh 2 profile",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "RHj2YG2oJu2iIb18"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "channel_key",
+              "condition": "eq",
+              "keyValue": "kenh-2"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "channel_key"
+          ],
+          "value": {
+            "channel_key": "kenh-2",
+            "channel_slot": "kênh 2",
+            "channel_name": "Nghề Việt Bốn Phương",
+            "folder_path": "C:/Users/PC/Desktop/Youtube/List_channel/kênh 2",
+            "profile_path": "C:/Users/PC/Desktop/Youtube/List_channel/kênh 2/channel_profile.md",
+            "topic": "Hành trình nghề nghiệp, lao động, khởi nghiệp và sinh kế của người Việt trong và ngoài nước",
+            "audience": "Người Việt quan tâm đến công việc, nghề nghiệp, kinh doanh nhỏ và sinh kế cộng đồng",
+            "tone": "Tôn trọng, gần gũi, có căn cứ, không giật gân hay tô hồng",
+            "youtube_channel_id": "",
+            "oauth_credential_name": "",
+            "connection_status": "profile_draft_browser_session_not_verified",
+            "active": false
+          }
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Upsert kênh 2 profile",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodeGroups": [],
+  "versionId": "c87b30ea-71a9-49d4-8167-a4f7ecbd9394",
+  "versionCounter": 1,
+  "triggerCount": 0,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "versionMetadata": {
+    "name": null,
+    "description": null
+  }
+}

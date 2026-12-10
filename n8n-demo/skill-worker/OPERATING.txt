@@ -1,0 +1,143 @@
+MAIN WORKFLOW
+YouTube — Sản xuất video kể chuyện
+http://localhost:5678/workflow/EWFBQyzx4OKMoLPu
+
+SINGLE CHANNEL STORE
+n8n Data Table: YouTube Channel Registry (RHj2YG2oJu2iIb18).
+The production form, local manager and worker read
+the same table through YouTube — Quản lý dữ liệu kênh (nội bộ) (jGsOZgXg4HJaVNZl).
+Keep both workflows published. No registry JSON/CSV file is read as a fallback.
+Edit channel names, topics, paths and branding in the Data Table; the manager edits connection fields and enable flags.
+
+START
+Run n8n-demo/Start-VideoWorkflow.ps1 after starting Windows.
+It starts the localhost production worker (9281) and n8n (5678).
+The worker executes the installed video-story-producer skill through the local Codex CLI,
+using the owner's existing ChatGPT sign-in. This uses the account's applicable usage limits.
+No separate OpenAI API key is configured. If CLI authentication expires, sign in through codex login.
+It is a local Windows workflow: keep the computer awake, signed in, and connected to the internet.
+
+INPUT
+Use Execute in n8n: Bắt đầu sản xuất — chọn kênh.
+Page 1: channel(s), Số video cần làm mỗi kênh (1-10) and concurrency. Page 2: source checkboxes are optional:
+empty = the oldest unused sources (download-history order) up to the count; ticked sources go first and the
+rest is auto-filled. If a channel has fewer unused sources than the count, the refill branch downloads exactly
+the shortfall (same rules: >60 min, 360p, recorded permission, no old IDs) and reloads page 2; a refill that
+finished in the last 10 minutes is not repeated (fewer found = proceed with what exists; none = stop with error).
+There is no episode or revision field:
+the queue assigns VideoNN itself (production_form.assign_episodes), in source-list order, as
+max(project folders, every queue ticket of the channel, state/delivered manifests) + 1, so a number is
+never reused even after project folders are deleted. A source whose earlier run failed reuses that
+episode folder with the next revision instead of creating a new folder.
+Choose Số video xử lý đồng thời: 1 (default), 2, 3 or 4 before submitting the batch.
+All sources/episodes are reserved atomically.
+The selected concurrency is shared across the PC; change it only after earlier batches finish.
+The channel manager only edits channel settings; it does not start production.
+Source permission must already be recorded as user-confirmed in the episode manifest or source history.
+The original narration remains authoritative; this skill does not invent a different story or replace its voice.
+
+FOUR PRODUCTION STAGES (12/2026: two short AI answers, the rest is code)
+Stage names are unchanged, so the n8n workflows and progress endpoints still work.
+AI provider: Gemini (gemini-4-hydrogen, fallback gemini-3.5-flash); key from the GEMINI_API_KEY user variable.
+Gemini overloaded (503) or out of quota on every model: Claude Sonnet 5.5 takes over at once.
+If Claude also fails while Gemini was overloaded: wait 120/240/300 s and retry the chain.
+Backup ("quota_only": true in ai_providers.json),
+auth "login": Claude Code CLI signed in with the Claude Pro account (claude, then /login once);
+uses the Pro usage limits, no API key. Not signed in = skipped.
+
+1. analyze: local Whisper/captions transcribe as before. episode_brief.py then writes episode_brief.json
+   once (channel summary, first ~4 min and last ~5 min of cues with indexes, possible mid-story promos,
+   6-15 beat excerpts, the channel's stock tag vocabulary). One tool-free AI answer (schema
+   analyze-schema.json, 2 tool calls / 300 s cap) returns story_start_cue / story_end_cue, optional promo
+   cue ranges, synopsis, story facts and per-beat summary + visual keywords. Code converts cue indexes to
+   seconds, documents every removed span and writes content_plan.json (output_basename KenhN_VideoNN).
+2. footage: code only (footage_select.py). Ranks tagged channel library clips by keyword/tag match, adds
+   the next-best clips to a beat until the render scheduler (no adjacent repeat, 90 s gap, max 3/beat,
+   6/video) succeeds, writes scene_plan.json + footage_selection_report.json. Untagged clips are skipped:
+   add tags in stock_catalog.json to make them selectable. If the library is too small, stock_search.py asks
+   Gemini (Claude as backup) with web search for up to 30 official Pexels video pages on the missing themes;
+   channel_stock.download_requests downloads them (no API key), records creator/license and tags, then
+   selection retries. After 2 refill rounds without enough footage it stops and lists the missing themes.
+3. produce: code builds template.json from the channel's latest template. One tool-free AI answer
+   (package-schema.json) writes a primary keyword, 6 titles (2 curiosity / 2 drama / 2 emotion), a
+   search hook + description body with an open ending, chapter labels (code adds timestamps), hashtags
+   (channel hashtag first), tags, a pinned comment, thumbnail text + scene and a one-line disclosure
+   (references/packaging.md in the skill). packaging.py writes metadata.json and upload_metadata.txt,
+   which ends with a copy-paste Gemini-web thumbnail prompt that follows the SOURCE thumbnail's template
+   (thumbnail_pattern.py analyses it once per episode; the source thumbnail is downloaded at stage 0 and
+   delivered as <prefix>_VideoNN_source_thumbnail.jpg next to upload_metadata.txt - attach it to Gemini).
+   NO thumbnail is rendered by the workflow: paste the prompt into gemini.google.com, attach the source
+   thumbnail, check the Vietnamese text, upload the image yourself. Then the VRS render.
+4. qc: code only (qc_checks.run + code_only): cuts, outro leakage, last story line, subtitles, licences,
+   metadata, thumbnail prompt present, channel hashtag, tag-matched footage. editorial_qc.json feeds
+   the finalizer. No AI review.
+
+Budgets: <stage>-budget.json (analyze-budget.json, package-budget.json). A provider that is missing,
+unauthenticated or over quota does not consume an attempt.
+Stock masters stay in List_channel/kênh N/assets/reusable_backgrounds/stock (stock_catalog.json,
+SOURCES.md, provenance); scenes reference library://<file>, nothing is copied into the episode.
+
+ARTIFACTS
+working/automation/<run_id> contains context, full transcript, content_plan, scene_plan,
+stage logs, candidate media, metadata, technical_qc and editorial_qc reports.
+After all QC checks pass, the deterministic finalizer copies only the final MP4,
+the source thumbnail jpg and upload_metadata.txt (with the thumbnail prompt) directly into the episode root (projects/VideoNN);
+no deliverables folder is created. After delivery the worker preserves episode inputs, footage and working because AGENTS.md
+requires keeping editable sources, scripts, configuration and provenance. Only an empty
+legacy deliverables folder is removed; upload files are placed directly in the episode root.
+QC reports, manifest and delivery.json are kept in skill-worker/state/delivered/<run_id>.
+After verified final delivery, only the hash-matched consumed source in source_library is deleted,
+with source history/archive updates as required by the skill. Other source copies and reusable assets remain.
+This workflow does not upload or publish.
+
+MONITOR AND RETRY
+Open the running execution in n8n. Each stage polls the worker until it succeeds or fails.
+The main workflow monitors the batch and fails if any video fails, preserving per-video details in the polling output. Each video has an internal child execution with all four stages.
+Inspect Tiến độ cả đợt for each channel/episode/status/stage and follow the internal execution for details.
+Save execution progress is enabled for new executions. Inspect the latest output of
+Tiến độ 1/2/3/4 under progress: transcription chunks, available clips, render percent and QC checks.
+The percent_scope field distinguishes transcription or video_render from overall episode completion.
+AI analysis and stock selection do not have a fabricated overall percentage.
+Read-only progress proxy: http://127.0.0.1:9282/runs/<run_id>/stages/<stage>.
+It derives progress from existing artifacts and never edits the production state.
+Start-VideoWorkflow.ps1 starts this proxy alongside the main worker. It can be restarted independently.
+Existing executions keep their original workflow settings; new progress settings do not backfill an already-running execution.
+AI and media logs are stored under working/automation/<run_id>.
+On failure, read the concrete stage error and log, correct the dependency/input, then rerun with the same revision.
+Completed stages are reused only when their required artifacts still exist. Missing artifacts
+require a new revision, preserving the stale state. A completed footage plan can recover from
+download/coverage failures without another AI call once the fixed downloader verifies it.
+Pexels HTML403 is recorded separately from official media download failures; a working public
+MP4 download remains usable with the planning research source/creator/license evidence. Local transcription and VRS rendering retain their stage-specific cache.
+Do not restart the worker while it is active; a manual n8n cancellation does not automatically cancel media/AI work.
+Never start another job for the same episode while a previous worker process is still running.
+The former render-only bridge on 9280 is a supporting integration, not the main production workflow.
+
+AI PROVIDERS (Codex / Claude / Gemini)
+Every AI stage of both workflows (video production and channel setup) runs through ai_providers.py.
+Edit skill-worker/ai_providers.json (template: ai_providers.example.json):
+- order: providers tried in turn, e.g. ["codex","claude","gemini"].
+- stages: optional per-stage order, e.g. {"qc":["claude","codex"],"brand-qc":["gemini"]}.
+- providers.<name>.enabled / model / command.
+- auth "login" uses the CLI's existing sign-in; auth "api_key" reads the key from the environment
+  variable named in api_key_env (CODEX_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY). Keys are never written
+  to the JSON file. Set them as Windows user environment variables, then restart the worker.
+A provider that is not installed, has no key, or reports usage limit / quota / auth errors is skipped
+and the next one runs. That does not use up one of the stage's AI attempts. A provider that runs but
+returns blocked or exceeds its time/tool budget stops the stage (no fallback, to avoid paying twice).
+Each *-budget.json records provider and skipped_providers. Restart the worker after editing the config.
+QC normally allows two actual reviews. After a verified media repair, an operator can issue
+one run-scoped budget-grants/<run_id>-qc.json with authorized=true, attempt=3,
+kind="verified_media_repair", repair_manifest=<verified manifest path>, and a concrete reason.
+The manifest must record status=verified and the unchanged audio packet hash. The grant is
+consumed once; cumulative usage remains intact. This does not turn a failed QC into a pass.
+The packet includes the scene's visual rationale and current per-episode source permission;
+illustrative work context need not literally reenact every sentence of the narration.
+Automated rendering disables random horizontal flips to preserve stock signs and displays.
+CLIs: Codex CLI (codex.exe), Claude Code (claude, npm @anthropic-ai/claude-code),
+Gemini CLI (gemini, npm @google/gemini-cli). Claude and Gemini run with auto-approved tools,
+the same trust level as Codex's danger-full-access sandbox.
+
+Services and disk (2026-12-10)
+- watchdog.py (port 9280, Start-Watchdog.ps1, also started by Start-n8n.ps1) restarts the skill worker (9281: runs analyze/footage/render/QC) and the progress/queue gateway (9282: queue, source download, progress). n8n calls it before each video.
+- After QC passes the finalizer removes working/automation/<run>/render, temporary .wav files and final_candidate.mp4 (only when identical to the delivered MP4). Analysis, subtitles and licence notes stay.

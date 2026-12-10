@@ -1,0 +1,18 @@
+# yeu_cau_anh ban 2  (dòng bắt đầu bằng # là ghi chú, KHÔNG gửi cho AI)
+# Gửi kèm mỗi lần tạo ảnh (Flow, Gemini, ChatGPT). Viết tiếng Anh để Flow hiểu chính xác.
+# Đã bỏ các ý ngược với mẫu prompt ảnh: rung máy, lệch nét, "người đi bộ lệch khung", lộn xộn khắp ảnh.
+- Candid and unposed: people are caught in the middle of what they are doing, never posing; nobody looks at the camera.
+- Natural light coming mostly from one side, with soft fill on the shadow side so every face stays clearly readable. No studio light, no flash look.
+- The main faces are in sharp focus. Only the background and fast-moving hands may be slightly soft. No camera shake on the faces.
+- Real, ordinary people, not models: naturally asymmetrical faces, uneven skin tone with slight redness around the nose and cheeks, visible pores, fine vellus hair, small wrinkles, a few blemishes or moles, faint under-eye shadows, slightly dry lips. Matte skin with natural oil only on the forehead and nose.
+- Eyes have natural moisture and small realistic catchlights. Expressions are relaxed or genuinely emotional, never exaggerated.
+- Hair has flyaways and loose strands, not perfectly styled. Clothing shows real wrinkles, creases, a bit of lint and natural wear.
+- Hands are anatomically correct: five fingers each, natural knuckle creases, visible veins, imperfect nails.
+- Everyday belongings may be slightly messy inside the action area, but the text zone stays calm and uncluttered.
+- True-to-life colors, mild digital noise in the shadows, a small highlight clip only in bright sky or windows. No HDR look, no beauty filter, no retouching, no smooth AI-render look.
+- Physically accurate proportions, skin and lighting, like an unedited real photograph.
+- Full-bleed 16:9 rectangular image with sharp square corners, edge to edge: no rounded corners, no border, no frame, no vignette, no watermark.
+# 2 dòng [US] dưới đây tự BỎ khi truyện diễn ra ở Việt Nam (tool đọc nơi chốn trong "Sửa cảnh ảnh…").
+
+- [US] The setting is clearly the United States: American-style houses, streets, cars, license plates, mailboxes, power lines, interiors and building materials typical of the state in the story. Never Asian or European architecture.
+- [US] A real American flag always appears naturally somewhere in the scene (a porch bracket, a flagpole, a wall, a courthouse, an office or a store window): slightly faded, correct stars and stripes, partly visible is fine. It sits in the action area or the background, never inside the text zone and never covering a face.

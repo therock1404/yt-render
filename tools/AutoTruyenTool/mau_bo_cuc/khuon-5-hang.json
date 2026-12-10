@@ -1,0 +1,140 @@
+{
+  "name": "Khuôn 5 hàng",
+  "G": {
+    "col": 640,
+    "dark": 120,
+    "pal": "do-den-vang",
+    "brush": true,
+    "bg": "khong",
+    "font": "roboto",
+    "side": "left",
+    "align": "trai",
+    "guides": [
+      60,
+      640
+    ],
+    "guides_y": [
+      238,
+      598
+    ],
+    "co_dinh": true,
+    "tach_dong": 1
+  },
+  "lines": [
+    {
+      "cx": 373.5,
+      "cy": 338.1071428571429,
+      "size": 63,
+      "w": 620,
+      "h": 81,
+      "pal": 0,
+      "seed": 3,
+      "bg": "khoi",
+      "fg": [
+        255,
+        255,
+        255
+      ],
+      "bgc": [
+        215,
+        20,
+        26
+      ],
+      "no_sc": true,
+      "align": "trai",
+      "caps": true,
+      "hug": true
+    },
+    {
+      "cx": 304.0,
+      "cy": 439.71428571428567,
+      "size": 66,
+      "w": 483,
+      "h": 91,
+      "pal": 0,
+      "seed": 10,
+      "bg": "khong",
+      "fg": [
+        255,
+        255,
+        255
+      ],
+      "no_sc": true,
+      "align": "trai"
+    },
+    {
+      "cx": 311.5,
+      "cy": 522.7142857142857,
+      "size": 66,
+      "w": 503,
+      "h": 75,
+      "pal": 1,
+      "seed": 11,
+      "bg": "khong",
+      "fg": [
+        255,
+        255,
+        255
+      ],
+      "sc": [
+        0,
+        0,
+        0
+      ],
+      "no_sc": true,
+      "align": "trai"
+    },
+    {
+      "cx": 627.5,
+      "cy": 606.7142857142857,
+      "size": 58,
+      "w": 1135,
+      "h": 93,
+      "pal": 2,
+      "seed": 17,
+      "bg": "khong",
+      "fg": [
+        255,
+        83,
+        83
+      ],
+      "bgc": [
+        255,
+        255,
+        255
+      ],
+      "no_sc": true,
+      "align": "trai",
+      "hug": true
+    },
+    {
+      "cx": 384.0,
+      "cy": 685.7142857142857,
+      "size": 33,
+      "w": 646,
+      "h": 65,
+      "pal": 3,
+      "seed": 24,
+      "bg": "khoi",
+      "fg": [
+        255,
+        255,
+        255
+      ],
+      "bgc": [
+        111,
+        0,
+        55
+      ],
+      "sc": [
+        0,
+        0,
+        0
+      ],
+      "no_sc": true,
+      "align": "trai"
+    }
+  ],
+  "anh_mo_ta": "News-thumbnail composition: the LEFT half of the frame (0%-52% of the width, 33%-85% of the height) is calm street / wall / car side with no faces, kept for five lines of text. The main action is center-right (about 58%-84% of the width) with faces at about 15%-35% of the height; a second group may stand on the far right (86%-98%). The top third above the text and the bottom 15% stay photo only.",
+  "anh": "khuon-5-hang.jpg"
+}

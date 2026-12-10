@@ -1,0 +1,65 @@
+# ===================================================================
+# YÊU CẦU LUÔN CÓ — bộ: 2 - Ảnh điện thoại người qua đường
+# -------------------------------------------------------------------
+# FILE NÀY LÀM GÌ?
+#   Mỗi lần tool nhờ AI (Flow, Gemini, ChatGPT) vẽ ảnh nền thumbnail, các dòng
+#   KHÔNG bắt đầu bằng dấu # trong file này được nối vào CUỐI prompt ảnh, dưới
+#   tiêu đề "ALWAYS-ON REALISM RULES". Chúng áp dụng cho MỌI truyện.
+#   Phần riêng của từng truyện (khoảnh khắc, nơi chốn, nhân vật, vùng chữ) KHÔNG nằm ở đây:
+#   nó nằm ở mau_prompt_anh.txt và nút "Sửa cảnh ảnh…" trong tab 5.
+#
+# CÁCH ĐỌC / CÁCH SỬA
+#   - Dòng bắt đầu bằng # là ghi chú và bản dịch tiếng Việt cho BẠN đọc. Tool KHÔNG gửi cho AI.
+#   - Mỗi yêu cầu là 1 dòng tiếng Anh bắt đầu bằng "- ". Viết tiếng Anh để Flow hiểu đúng.
+#     Ngay trên mỗi dòng tiếng Anh là dòng "# VN:" dịch nghĩa dòng đó.
+#   - Dòng có [US] tự BỎ khi truyện diễn ra ở Việt Nam (tool đọc nơi chốn trong "Sửa cảnh ảnh…").
+#   - Muốn tắt 1 yêu cầu: thêm dấu # vào đầu dòng tiếng Anh đó.
+#   - Muốn thêm yêu cầu: viết 1 dòng "- ..." bằng tiếng Anh (và 1 dòng "# VN: ..." để nhớ nghĩa).
+#   - Sửa xong bấm Lưu. Lần tạo ảnh sau tool tự dùng bản mới.
+#   - Đổi bộ yêu cầu khác: tab 5 · Ảnh · Ghép → ô sổ xuống "Yêu cầu luôn có".
+#     Xóa file này thì lần mở tool sau sẽ tạo lại bản gốc.
+#
+# BỘ NÀY HỢP VỚI: cảnh đời thường trong nhà, tiệm, quán, khi muốn ảnh trông như ai đó giơ điện thoại chụp vội (bản gốc của bạn, đã sửa để mặt vẫn nét).
+# ===================================================================
+
+# LƯU Ý: bộ này tả ảnh ĐIỆN THOẠI. Mẫu prompt ảnh đang ghi ống kính 70-200mm / 35mm.
+#   Muốn khớp hẳn: bấm "Sửa cảnh ảnh…" và đổi ô Ống kính (LENS) thành: smartphone main camera (26mm equivalent)
+
+# --- CÁCH CHỤP ---
+# VN: Ảnh chụp vội bằng điện thoại, không tạo dáng, như một người qua đường tình cờ giơ điện thoại lên chụp một khoảnh khắc bình thường.
+- A candid, unposed smartphone snapshot, as if a passerby casually raised their phone and caught an ordinary moment.
+# VN: Chụp bằng camera chính của điện thoại thường, ngang tầm mắt. Nhân vật hơi lệch khỏi giữa khung, đang làm dở việc.
+- Shot on a regular smartphone main camera at eye level. The subject is slightly off-center, caught in the middle of an action.
+# VN: Ánh sáng từ một phía, để lại bóng tự nhiên ở phía đối diện, nhưng mặt vẫn nhìn rõ.
+- Light comes mostly from one side, casting natural shadows on the opposite side, while every face stays readable.
+# VN: Có cảm giác cầm tay rất nhẹ, nhưng mặt nhân vật chính vẫn nét.
+- A very slight handheld feel, but the main faces stay in focus.
+
+# --- NGƯỜI THẬT ---
+# VN: Người thật bình thường, không phải người mẫu: mặt lệch tự nhiên, da không đều màu, hơi đỏ quanh mũi và má, vài nốt mụn, tàn nhang hoặc nốt ruồi, quầng mắt nhẹ, môi hơi khô.
+- The people look like real, ordinary individuals, not models: naturally asymmetrical faces, uneven skin tone with slight redness around the nose and cheeks, a few blemishes, freckles or moles, faint under-eye shadows, slightly dry lips.
+# VN: Thấy lỗ chân lông, lông tơ, nếp nhăn nhỏ. Da lì, chỉ hơi bóng dầu ở trán và mũi.
+- Skin shows visible pores, fine vellus hair and small wrinkles. Matte skin with natural oil only on the forehead and nose.
+# VN: Mắt ướt tự nhiên, đốm sáng nhỏ thật, nét mặt thư thả không gượng ép.
+- Eyes have natural moisture and small, realistic catchlights, with relaxed, unforced expressions.
+# VN: Tóc có sợi bay, sợi rối. Quần áo nhăn, có nếp gấp, chút xơ vải, vết sờn.
+- Hair has flyaways and loose strands. Clothing has real wrinkles, creases, a bit of lint and natural wear.
+# VN: Bàn tay đúng giải phẫu: 5 ngón, nếp đốt ngón, gân tay, móng không hoàn hảo.
+- Hands look anatomically correct, with five fingers each, natural knuckle creases, visible veins and imperfect nails.
+
+# --- KHUNG CẢNH & MÀU ---
+# VN: Nền là nơi có người sống thật, đồ đạc hơi lộn xộn để nguyên như vậy, nhưng vùng đặt chữ vẫn gọn.
+- The background is a lived-in space with everyday belongings left slightly messy, just as they are, but the text zone stays calm.
+# VN: Màu thật, hơi nhiễu hạt ở vùng tối, vùng sáng hơi cháy. Không HDR, không filter làm đẹp, không chỉnh sửa.
+- True-to-life colors, mild digital noise in the shadows, slightly blown-out highlights, no HDR look, no beauty filter and no retouching.
+# VN: Ảnh thô, chưa chỉnh sửa. Tỷ lệ, da và ánh sáng đúng vật lý như ảnh thật.
+- Raw, unedited look. Proportions, skin and lighting are physically accurate, like a real photograph.
+
+# VN: Ảnh 16:9 tràn viền, góc vuông sắc: không bo góc, không viền, không khung, không tối góc, không watermark.
+- Full-bleed 16:9 rectangular image with sharp square corners, edge to edge: no rounded corners, no border, no frame, no vignette, no watermark.
+
+# --- BỐI CẢNH NƯỚC MỸ (2 dòng [US] tự bỏ khi truyện ở Việt Nam) ---
+# VN: Bối cảnh rõ ràng là nước Mỹ: nhà, đường phố, xe, biển số, hộp thư, cột điện, nội thất, vật liệu đúng kiểu tiểu bang trong truyện. Không có kiến trúc châu Á hay châu Âu.
+- [US] The setting is clearly the United States: American-style houses, streets, cars, license plates, mailboxes, power lines, interiors and building materials typical of the state in the story. Never Asian or European architecture.
+# VN: Luôn có 1 lá cờ Mỹ thật xuất hiện tự nhiên (hiên nhà, cột cờ, tường, tòa án, văn phòng, cửa kính tiệm): hơi phai, đúng sao và sọc, thấy một phần cũng được; nằm ở vùng nhân vật hoặc hậu cảnh, không lọt vào vùng chữ, không che mặt ai.
+- [US] A real American flag always appears naturally somewhere in the scene (a porch bracket, a flagpole, a wall, a courthouse, an office or a store window): slightly faded, correct stars and stripes, partly visible is fine. It sits in the action area or the background, never inside the text zone and never covering a face.

@@ -1,0 +1,87 @@
+TOOL TRUYỆN → GÓI VIDEO YOUTUBE
+================================
+
+Tool mở Chrome có sẵn của bạn (mặc định D:\Chrome), dán truyện .txt hoặc .srt vào
+Claude / ChatGPT / Gemini trên web, lấy tiêu đề, mô tả, tag, chữ thumbnail, prompt ảnh,
+nhờ Gemini hoặc ChatGPT tạo ảnh, rồi tự ghép thumbnail 1280x720 kiểu cọ quét.
+
+
+1. CÀI ĐẶT (làm 1 lần)
+----------------------
+- Giải nén thư mục AutoTruyenTool ra đâu cũng được, ví dụ D:\AutoTruyenTool.
+- Bấm đúp CAI_DAT.bat.
+  Nếu báo "Chua co Python": cài Python 3.11 trở lên từ trang vừa mở,
+  NHỚ tick ô "Add python.exe to PATH", rồi bấm lại CAI_DAT.bat.
+
+
+2. CHỌN CHROME PORTABLE (làm 1 lần)
+-----------------------------------
+- Bấm đúp CHAY_TOOL.bat. Ở ô "Chrome portable" trên cùng, mặc định là D:\Chrome\chrome.exe.
+  Nếu Chrome của bạn để chỗ khác, bấm "Chọn..." và chọn file chrome.exe.
+- Bấm "Mở thử": tool mở Chrome của bạn (account đăng nhập sẵn) cùng 3 trang Claude, ChatGPT, Gemini.
+
+Nếu Chrome portable đang mở lúc bấm Chạy, tool hỏi "Đóng Chrome ngay bây giờ?".
+Bấm Có: tool đóng đúng Chrome đó rồi mở lại để điều khiển. Account vẫn giữ nguyên.
+
+
+3. THÊM KÊNH (ngay trên tool)
+-----------------------------
+Mở tab "Kênh" → bấm "+ Kênh mới" → điền tên kênh, handle, 3 hashtag chính, playlist
+(cách nhau dấu ;), tag đầu, chủ đề, chọn màu thumbnail → "Lưu kênh".
+Mã viết tắt để trống thì tool tự tạo (vd Chuyện Đời Việt Kiều → CDVK).
+Kênh mới hiện ngay trong ô "Kênh" ở tab Chạy. Muốn sửa kênh cũ: chọn tên bên trái, sửa, Lưu.
+
+
+4. MỖI LẦN LÀM 1 TRUYỆN (giao diện mới, giống bản web)
+-------------------------------------------------------
+Tab 1 · Chạy
+- Chọn file truyện, Kênh, AI viết chữ, AI tạo ảnh.
+- "Cách chạy": để mặc định "Viết chữ xong thì DỪNG để tôi duyệt" → bấm "▶ Viết chữ".
+  Xong tool tự chuyển sang tab Tiêu đề. (Chọn "Chạy một mạch" nếu muốn làm hết không chờ.)
+- Gói cũ: bấm "Mở gói đã làm…" (góc phải trên cùng), chọn thư mục NXX_ten-truyen.
+
+Tab 2 · Tiêu đề
+- 10 tiêu đề xếp từ mạnh tới yếu, có điểm, số ký tự, báo chữ cấm, báo thiếu hashtag kênh.
+- Bấm vào một dòng để chọn (ghi vào tieu_de.txt). Mỗi dòng có nút Copy.
+- Ô "Tự viết tiêu đề": gõ là tool kiểm tra liền, bấm "Dùng tiêu đề này" để thêm lên đầu.
+
+Tab 3 · Mô tả · Tag
+- Tiêu đề đã chọn, mô tả, tag, hashtag, playlist, bình luận ghim, chữ thumbnail.
+  Mỗi phần có nút Copy, thêm nút "Copy tất cả một lần".
+
+Tab 4 · Bố cục chữ
+- Kéo thả từng dòng chữ trên khung. Bấm vào khung rồi dùng phím mũi tên để nhích.
+- Bên phải: sửa chữ, cỡ chữ, bề ngang nền, màu từng dòng; cột chữ, độ tối, bảng màu cả khung.
+- Bố cục tự lưu vào goi_video.json (mục "bo_cuc").
+
+Tab 5 · Ảnh · Ghép
+- Bấm "Tạo ảnh với prompt này": tool nhờ Gemini/ChatGPT vẽ, tải về, tự ghép chữ.
+- Hoặc "Chọn ảnh có sẵn…", hoặc copy ảnh trên trang AI rồi bấm "Dán ảnh (Ctrl+V)".
+- Thumbnail hiện ngay trong tool và tự lưu thành NXX_thumbnail.jpg trong thư mục gói.
+- "Copy ảnh" để dán thẳng vào YouTube Studio, không phải mở thư mục.
+
+Thư mục gói (cạnh file truyện, tên dạng NXX_ten-truyen) vẫn có đủ:
+    goi_video.md, tieu_de.txt, mo_ta.txt, tag.txt, anh_goc.png, NXX_thumbnail.jpg, goi_video.json
+
+
+5. KHI CÓ LỖI
+-------------
+- "Không thấy ô nhập": trang AI đó chưa đăng nhập trong Chrome cũ. Đăng nhập rồi bấm Chạy lại.
+- "Chrome đã mở nhưng tool không điều khiển được": đóng hết cửa sổ Chrome (kể cả biểu tượng ở khay hệ thống) rồi bấm Chạy lại.
+  Nếu vẫn lỗi: file chrome.exe của bạn có thể là trình mở phụ không chuyển tiếp lệnh; chọn file chrome.exe thật bên trong thư mục (vd D:\Chrome\App\chrome.exe).
+- "trả lời quá lâu" hoặc "chưa trả về ảnh": nhìn cửa sổ Chrome. Có thể trang hỏi
+  xác minh, hết lượt dùng, hoặc từ chối tạo ảnh. Bạn tự xử lý trên trang rồi bấm Chạy lại.
+- Trang AI đổi giao diện làm tool không bấm được: sửa selector trong sites.json.
+- Muốn xem lỗi chi tiết: chạy CHAY_CO_LOG.bat thay cho CHAY_TOOL.bat.
+
+
+6. LƯU Ý QUAN TRỌNG
+-------------------
+- Tool điều khiển trang web bằng tài khoản của bạn. Điều khoản của Claude, ChatGPT,
+  Gemini có thể hạn chế việc tự động hóa giao diện web; dùng với tần suất vừa phải,
+  như bạn tự làm tay. Nếu làm số lượng lớn, nên chuyển sang dùng API chính thức.
+- Tool không tự giải mã xác minh (CAPTCHA) và không lưu mật khẩu.
+- Khi đăng video dùng ảnh hoặc giọng AI: bật mục khai báo nội dung bị thay đổi/tổng hợp.
+- Không đăng cùng một truyện lên hai kênh.
+- Logo ngôi sao Gemini ở góc dưới phải được tự xóa. Logo của AI khác có thể còn,
+  bạn tự kiểm tra thumbnail trước khi đăng.

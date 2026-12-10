@@ -1,0 +1,1 @@
+{"type":"object","properties":{"status":{"type":"string","enum":["completed","blocked"]},"message":{"type":"string"},"issues":{"type":"array","items":{"type":"string"}}},"required":["status","message","issues"],"additionalProperties":false}

@@ -1,0 +1,82 @@
+{
+  "_ghi_chu": "Khi trang AI đổi giao diện mà tool không dán được hoặc không đọc được trả lời, sửa các selector ở đây. Mỗi mục là danh sách, tool thử lần lượt.",
+  "Claude": {
+    "url": "https://claude.ai/new",
+    "input": [
+      "div[contenteditable='true'].ProseMirror",
+      "div[contenteditable='true']"
+    ],
+    "send": [
+      "button[aria-label='Send message']",
+      "button[aria-label*='Send']"
+    ],
+    "stop": [
+      "button[aria-label='Stop response']",
+      "button[aria-label*='Stop']"
+    ],
+    "reply": [
+      "div.font-claude-response",
+      "div[data-testid='assistant-message']",
+      ".font-claude-message"
+    ],
+    "can_image": false,
+    "file_input": [
+      "input[data-testid='file-upload']",
+      "input[type='file']"
+    ],
+    "chat_url": "claude\\.ai/chat/[0-9a-zA-Z-]+"
+  },
+  "ChatGPT": {
+    "url": "https://chatgpt.com/",
+    "input": [
+      "#prompt-textarea",
+      "div[contenteditable='true']"
+    ],
+    "send": [
+      "button[data-testid='send-button']",
+      "#composer-submit-button"
+    ],
+    "stop": [
+      "button[data-testid='stop-button']",
+      "button[aria-label*='Stop']",
+      "button[aria-label*='Dừng']"
+    ],
+    "reply": [
+      "[data-message-author-role='assistant']",
+      "[data-markdown-text-style='assistant-message']",
+      "[data-content-search-unit-key$=':assistant']"
+    ],
+    "can_image": true,
+    "file_input": [
+      "input[type='file']"
+    ],
+    "chat_url": "chatgpt\\.com/(?:g/[^/]+/)?c/[0-9a-zA-Z-]+",
+    "max_chars": 30000
+  },
+  "Gemini": {
+    "url": "https://gemini.google.com/app",
+    "input": [
+      "rich-textarea div[contenteditable='true']",
+      "div.ql-editor[contenteditable='true']",
+      "div[contenteditable='true']"
+    ],
+    "send": [
+      "button[aria-label='Send message']",
+      "button.send-button",
+      "button[aria-label*='Send']"
+    ],
+    "stop": [
+      "button[aria-label='Stop response']",
+      "button[aria-label*='Stop']"
+    ],
+    "reply": [
+      "model-response",
+      "message-content"
+    ],
+    "can_image": true,
+    "file_input": [],
+    "chat_url": "gemini\\.google\\.com/(?:u/\\d+/)?app/[0-9a-zA-Z]+"
+  },
+  "_ghi_chu_anh": "file_input: selector ô chọn file ẩn để đính kèm ảnh mẫu. Để trống [] thì tool dán ảnh thẳng vào ô nhập.",
+  "_ghi_chu_chat": "chat_url: mẫu nhận ra link của một đoạn chat, để tool nhớ và gửi tiếp vào đúng đoạn chat đó."
+}

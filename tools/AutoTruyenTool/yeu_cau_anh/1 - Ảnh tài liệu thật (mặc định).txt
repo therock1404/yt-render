@@ -1,0 +1,58 @@
+# ===================================================================
+# YÊU CẦU LUÔN CÓ — bộ: 1 - Ảnh tài liệu thật (mặc định)
+# -------------------------------------------------------------------
+# FILE NÀY LÀM GÌ?
+#   Mỗi lần tool nhờ AI (Flow, Gemini, ChatGPT) vẽ ảnh nền thumbnail, các dòng
+#   KHÔNG bắt đầu bằng dấu # trong file này được nối vào CUỐI prompt ảnh, dưới
+#   tiêu đề "ALWAYS-ON REALISM RULES". Chúng áp dụng cho MỌI truyện.
+#   Phần riêng của từng truyện (khoảnh khắc, nơi chốn, nhân vật, vùng chữ) KHÔNG nằm ở đây:
+#   nó nằm ở mau_prompt_anh.txt và nút "Sửa cảnh ảnh…" trong tab 5.
+#
+# CÁCH ĐỌC / CÁCH SỬA
+#   - Dòng bắt đầu bằng # là ghi chú và bản dịch tiếng Việt cho BẠN đọc. Tool KHÔNG gửi cho AI.
+#   - Mỗi yêu cầu là 1 dòng tiếng Anh bắt đầu bằng "- ". Viết tiếng Anh để Flow hiểu đúng.
+#     Ngay trên mỗi dòng tiếng Anh là dòng "# VN:" dịch nghĩa dòng đó.
+#   - Dòng có [US] tự BỎ khi truyện diễn ra ở Việt Nam (tool đọc nơi chốn trong "Sửa cảnh ảnh…").
+#   - Muốn tắt 1 yêu cầu: thêm dấu # vào đầu dòng tiếng Anh đó.
+#   - Muốn thêm yêu cầu: viết 1 dòng "- ..." bằng tiếng Anh (và 1 dòng "# VN: ..." để nhớ nghĩa).
+#   - Sửa xong bấm Lưu. Lần tạo ảnh sau tool tự dùng bản mới.
+#   - Đổi bộ yêu cầu khác: tab 5 · Ảnh · Ghép → ô sổ xuống "Yêu cầu luôn có".
+#     Xóa file này thì lần mở tool sau sẽ tạo lại bản gốc.
+#
+# BỘ NÀY HỢP VỚI: ảnh kiểu phóng sự / báo chí, mặt nét, màu dịu — đi cùng mẫu prompt ảnh bản 2. Dùng cho hầu hết truyện.
+# ===================================================================
+
+# --- CÁCH CHỤP ---
+# VN: Chụp tự nhiên, không tạo dáng: bắt khoảnh khắc mọi người đang làm dở việc, không ai nhìn vào máy ảnh.
+- Candid and unposed: people are caught in the middle of what they are doing, never posing; nobody looks at the camera.
+# VN: Ánh sáng tự nhiên chiếu chủ yếu từ một phía, phía tối có ánh sáng phụ nhẹ để mặt ai cũng nhìn rõ. Không đèn studio, không đèn flash.
+- Natural light coming mostly from one side, with soft fill on the shadow side so every face stays clearly readable. No studio light, no flash look.
+# VN: Mặt nhân vật chính luôn nét. Chỉ hậu cảnh và bàn tay đang cử động mới được hơi mềm. Không rung máy ở mặt.
+- The main faces are in sharp focus. Only the background and fast-moving hands may be slightly soft. No camera shake on the faces.
+
+# --- NGƯỜI THẬT ---
+# VN: Người bình thường, không phải người mẫu: mặt hơi lệch tự nhiên, da không đều màu, hơi đỏ quanh mũi và má, thấy lỗ chân lông, lông tơ, nếp nhăn nhỏ, vài nốt mụn hay nốt ruồi, quầng mắt nhẹ, môi hơi khô. Da lì, chỉ hơi bóng dầu ở trán và mũi.
+- Real, ordinary people, not models: naturally asymmetrical faces, uneven skin tone with slight redness around the nose and cheeks, visible pores, fine vellus hair, small wrinkles, a few blemishes or moles, faint under-eye shadows, slightly dry lips. Matte skin with natural oil only on the forehead and nose.
+# VN: Mắt ướt tự nhiên, có đốm sáng nhỏ thật. Nét mặt thư thả hoặc xúc động thật, không cường điệu.
+- Eyes have natural moisture and small realistic catchlights. Expressions are relaxed or genuinely emotional, never exaggerated.
+# VN: Tóc có sợi bay, sợi rối, không chải chuốt hoàn hảo. Quần áo có nếp nhăn, nếp gấp, chút xơ vải và vết sờn tự nhiên.
+- Hair has flyaways and loose strands, not perfectly styled. Clothing shows real wrinkles, creases, a bit of lint and natural wear.
+# VN: Bàn tay đúng giải phẫu: mỗi tay 5 ngón, có nếp đốt ngón, thấy gân tay, móng tay không hoàn hảo.
+- Hands are anatomically correct: five fingers each, natural knuckle creases, visible veins, imperfect nails.
+
+# --- KHUNG CẢNH & MÀU ---
+# VN: Đồ đạc sinh hoạt được phép hơi bừa ở vùng nhân vật, nhưng vùng đặt chữ phải gọn, yên.
+- Everyday belongings may be slightly messy inside the action area, but the text zone stays calm and uncluttered.
+# VN: Màu thật như ngoài đời, hơi nhiễu hạt ở vùng tối, chỉ hơi cháy sáng ở trời hoặc cửa sổ. Không HDR, không filter làm đẹp, không chỉnh sửa, không mịn kiểu ảnh AI.
+- True-to-life colors, mild digital noise in the shadows, a small highlight clip only in bright sky or windows. No HDR look, no beauty filter, no retouching, no smooth AI-render look.
+# VN: Tỷ lệ cơ thể, da và ánh sáng đúng vật lý, giống một bức ảnh thật chưa qua chỉnh sửa.
+- Physically accurate proportions, skin and lighting, like an unedited real photograph.
+
+# VN: Ảnh 16:9 tràn viền, góc vuông sắc: không bo góc, không viền, không khung, không tối góc, không watermark.
+- Full-bleed 16:9 rectangular image with sharp square corners, edge to edge: no rounded corners, no border, no frame, no vignette, no watermark.
+
+# --- BỐI CẢNH NƯỚC MỸ (2 dòng [US] tự bỏ khi truyện ở Việt Nam) ---
+# VN: Bối cảnh rõ ràng là nước Mỹ: nhà, đường phố, xe, biển số, hộp thư, cột điện, nội thất, vật liệu đúng kiểu tiểu bang trong truyện. Không có kiến trúc châu Á hay châu Âu.
+- [US] The setting is clearly the United States: American-style houses, streets, cars, license plates, mailboxes, power lines, interiors and building materials typical of the state in the story. Never Asian or European architecture.
+# VN: Luôn có 1 lá cờ Mỹ thật xuất hiện tự nhiên (hiên nhà, cột cờ, tường, tòa án, văn phòng, cửa kính tiệm): hơi phai, đúng sao và sọc, thấy một phần cũng được; nằm ở vùng nhân vật hoặc hậu cảnh, không lọt vào vùng chữ, không che mặt ai.
+- [US] A real American flag always appears naturally somewhere in the scene (a porch bracket, a flagpole, a wall, a courthouse, an office or a store window): slightly faded, correct stars and stripes, partly visible is fine. It sits in the action area or the background, never inside the text zone and never covering a face.

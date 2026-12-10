@@ -1,0 +1,405 @@
+{
+  "updatedAt": "2026-12-08T14:03:51.003Z",
+  "createdAt": "2026-12-04T05:00:45.827Z",
+  "id": "2AgHP9x3ydpHYHuC",
+  "name": "YouTube — Tạo kênh và nhận diện",
+  "description": "Chỉ nhập kênh nguồn (mỗi dòng một URL). Mỗi dòng hợp lệ tạo một kênh mới: số kênh, thư mục, tiêu đề và mô tả do AI đặt, lưu vào Data Table. Chỉ URL sai bị bỏ qua.",
+  "active": false,
+  "isArchived": false,
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "YouTube — Tạo kênh và nhận diện",
+        "formDescription": "Chỉ nhập kênh nguồn (mỗi dòng một URL kênh hoặc @handle). Mỗi dòng hợp lệ tạo một kênh mới và thư mục riêng, kể cả khi nguồn đã dùng trước đó. Chỉ URL sai mới bị bỏ qua.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Kênh nguồn (mỗi dòng một URL kênh hoặc @handle)",
+              "fieldName": "source_urls",
+              "fieldType": "textarea",
+              "placeholder": "https://www.youtube.com/@TenKenh\n@TenKenhKhac",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "path": "youtube-channel-setup",
+          "buttonLabel": "Tạo kênh",
+          "appendAttribution": false,
+          "respondWithOptions": {
+            "values": {
+              "respondWith": "text",
+              "formSubmittedText": "Đã nhận. Xem kết quả tạo kênh trong Executions của workflow."
+            }
+          }
+        },
+        "responseMode": "onReceived"
+      },
+      "id": "c7eab1cc-c1d8-476d-9b1e-e8a9bb82fc60",
+      "name": "Bắt đầu thiết lập các kênh",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "4ec58194-0a03-4e40-8266-c61d59297fde"
+    },
+    {
+      "id": "57a98660-fb7d-4633-8cd3-6fb4413d5ea8",
+      "name": "Tách từng dòng nguồn",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        230,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const lines=String($json.source_urls||'').split(/\\r?\\n/).map(s=>s.trim()).filter(Boolean);\nif(!lines.length)throw new Error('Nhập ít nhất một kênh nguồn');\nreturn lines.map(source=>({json:{source}}));"
+      }
+    },
+    {
+      "id": "ece69b59-6bc3-4ede-8f50-16a6d121672f",
+      "name": "Chuẩn bị kênh",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        460,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:9282/channels/new",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({source:$json.source}) }}",
+        "options": {
+          "timeout": 360000
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "0f1024d4-a697-4242-92bf-7f5e8b238d1a",
+      "name": "URL hợp lệ",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        690,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.status === 'ready' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "918795be-924f-4dda-a565-bfec60773949",
+      "name": "Lưu kênh vào Data Table",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        920,
+        -120
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "RHj2YG2oJu2iIb18"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "channel_key": "={{ $json.row.channel_key }}",
+            "channel_slot": "={{ $json.row.channel_slot }}",
+            "channel_name": "={{ $json.row.channel_name }}",
+            "description": "={{ $json.row.description }}",
+            "folder_path": "={{ $json.row.folder_path }}",
+            "source_url": "={{ $json.row.source_url }}",
+            "source_handle": "={{ $json.row.source_handle }}",
+            "source_channel_id": "={{ $json.row.source_channel_id }}",
+            "source_title": "={{ $json.row.source_title }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "channel_key",
+              "displayName": "channel_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "channel_slot",
+              "displayName": "channel_slot",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "channel_name",
+              "displayName": "channel_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "description",
+              "displayName": "description",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "folder_path",
+              "displayName": "folder_path",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "source_url",
+              "displayName": "source_url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "source_handle",
+              "displayName": "source_handle",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "source_channel_id",
+              "displayName": "source_channel_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "source_title",
+              "displayName": "source_title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ]
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "b8f44352-af7b-45f0-a7dc-5f15d184a94a",
+      "name": "Hoàn tác thư mục nếu lưu lỗi",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1150,
+        -120
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:9282/channels/release",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({folder_path: $json.error ? $('Chuẩn bị kênh').item.json.row.folder_path : ''}) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "1c5071df-d8b7-4a09-98d6-acbcb7226d36",
+      "name": "Gộp kết quả",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1380,
+        0
+      ],
+      "parameters": {
+        "mode": "append"
+      }
+    },
+    {
+      "id": "de6b372d-20c6-47ba-adb4-84f076108441",
+      "name": "Tổng kết tạo kênh",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1610,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const prepared=$('Chuẩn bị kênh').all().map(i=>i.json);\nlet inserted=[];try{inserted=$('Lưu kênh vào Data Table').all().map(i=>i.json)}catch(e){}\nconst ready=prepared.filter(p=>p.status==='ready'),created=[],failed=[];\nready.forEach((p,i)=>{const r=inserted[i]||{};if(r.error)failed.push({source:p.source,error:String(r.error.message||r.error)});else created.push({channel_slot:p.row.channel_slot,channel_name:p.row.channel_name,description:p.row.description,source_url:p.row.source_url,folder:p.row.folder_path,notes:p.notes})});\nprepared.filter(p=>!['ready','invalid'].includes(p.status)).forEach(p=>failed.push({source:p.source||'',error:String(p.error||p.message||'Worker không phản hồi')}));\nconst rejected=prepared.filter(p=>p.status==='invalid').map(p=>({source:p.source,error:p.error}));\nreturn [{json:{summary:`Đã tạo ${created.length} kênh; ${rejected.length} URL sai bị bỏ qua; ${failed.length} lỗi`,created,rejected,failed,data_table:'YouTube Channel Registry'}}];"
+      },
+      "executeOnce": true
+    }
+  ],
+  "connections": {
+    "Bắt đầu thiết lập các kênh": {
+      "main": [
+        [
+          {
+            "node": "Tách từng dòng nguồn",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tách từng dòng nguồn": {
+      "main": [
+        [
+          {
+            "node": "Chuẩn bị kênh",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chuẩn bị kênh": {
+      "main": [
+        [
+          {
+            "node": "URL hợp lệ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "URL hợp lệ": {
+      "main": [
+        [
+          {
+            "node": "Lưu kênh vào Data Table",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Gộp kết quả",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Lưu kênh vào Data Table": {
+      "main": [
+        [
+          {
+            "node": "Hoàn tác thư mục nếu lưu lỗi",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hoàn tác thư mục nếu lưu lỗi": {
+      "main": [
+        [
+          {
+            "node": "Gộp kết quả",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gộp kết quả": {
+      "main": [
+        [
+          {
+            "node": "Tổng kết tạo kênh",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "timezone": "Asia/Ho_Chi_Minh",
+    "saveExecutionProgress": true,
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "binaryMode": "separate"
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodeGroups": [
+    {
+      "id": "408e48c8-776a-4dff-8039-5583ee24b692",
+      "name": "Tạo kênh từ kênh nguồn",
+      "nodeIds": [
+        "57a98660-fb7d-4633-8cd3-6fb4413d5ea8",
+        "ece69b59-6bc3-4ede-8f50-16a6d121672f",
+        "0f1024d4-a697-4242-92bf-7f5e8b238d1a",
+        "918795be-924f-4dda-a565-bfec60773949",
+        "b8f44352-af7b-45f0-a7dc-5f15d184a94a",
+        "1c5071df-d8b7-4a09-98d6-acbcb7226d36",
+        "de6b372d-20c6-47ba-adb4-84f076108441"
+      ],
+      "description": "Mỗi dòng hợp lệ: cấp số kênh, tạo thư mục, AI đặt tiêu đề và mô tả, lưu Data Table."
+    }
+  ],
+  "versionId": "b1193c98-15cc-4f71-adc6-54f093af05db",
+  "versionCounter": 7,
+  "triggerCount": 1,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "versionMetadata": {
+    "name": "Updated workflow",
+    "description": "Updated workflow"
+  }
+}

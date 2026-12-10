@@ -1,0 +1,1790 @@
+{
+  "updatedAt": "2026-12-10T01:05:29.067Z",
+  "createdAt": "2026-12-04T04:40:34.481Z",
+  "id": "cash2S0DEQE9n630",
+  "name": "YouTube — Tác vụ sản xuất video (nội bộ)",
+  "description": "Tác vụ nội bộ cho một video; workflow chính gọi tự động. Giữ lượt theo giới hạn chung, chạy bốn giai đoạn và lưu tiến độ riêng.",
+  "active": false,
+  "isArchived": false,
+  "nodes": [
+    {
+      "id": "048a603c-a3a4-47b7-a228-272f71356547",
+      "name": "Nhận video từ workflow chính",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -300,
+        0
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "47dfc277-569c-42b8-b362-b7d987b2f6c6",
+      "name": "Kiểm tra nguồn và mở hồ sơ sản xuất",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1776,
+        64
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'http://127.0.0.1:9282/queue/tickets/' + $json.ticket_id + '/start' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({}) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "5cfabaff-1417-43ef-90fb-58cbb8a0ba1f",
+      "name": "1. AI phân tích nguồn",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1488,
+        -80
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=http://127.0.0.1:9282/runs/{{ $json.run_id }}/stages/analyze",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "0b998e7e-a77d-4729-8b26-b4aaf1eba148",
+      "name": "Chờ 1",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1728,
+        -80
+      ],
+      "parameters": {
+        "amount": 30
+      },
+      "webhookId": "0f0a5940-3e20-4059-9272-ed176366a427"
+    },
+    {
+      "id": "264c0da6-6e4f-4841-83ac-32c2c3a39b18",
+      "name": "Tiến độ 1",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1968,
+        -80
+      ],
+      "parameters": {
+        "url": "=http://127.0.0.1:9282/runs/{{ $json.run_id }}/stages/analyze",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "5de5950d-750d-4865-ba09-f224fd0490c4",
+      "name": "Bước 1 đã kết thúc",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2208,
+        -80
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.terminal }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c76a0e90-76fc-4006-8cc0-7b78cdf045f2",
+      "name": "Bước 1 đạt yêu cầu",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2448,
+        -80
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "succeeded",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "4c7b8140-c5fe-4c2f-8dd7-b1e015642e91",
+      "name": "Dừng vì lỗi bước 1",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        2688,
+        160
+      ],
+      "parameters": {
+        "errorMessage": "={{ $json.error || $json.message || 'Không đủ điều kiện hoàn thành công đoạn' }}"
+      }
+    },
+    {
+      "id": "df5548ff-de90-4966-9ae5-ad648ddf80d8",
+      "name": "2. AI tìm và chọn video nền",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2256,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=http://127.0.0.1:9282/runs/{{ $json.run_id }}/stages/footage",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "309cbbf2-1b7a-48a7-aec2-6a0ca9b6546c",
+      "name": "Chờ 2",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        2496,
+        0
+      ],
+      "parameters": {
+        "amount": 30
+      },
+      "webhookId": "7a011e2a-b011-4a1c-a6d7-dbf1c132bec7"
+    },
+    {
+      "id": "53bc8693-2afe-4a1a-a539-ce8a63832a45",
+      "name": "Tiến độ 2",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2736,
+        0
+      ],
+      "parameters": {
+        "url": "=http://127.0.0.1:9282/runs/{{ $json.run_id }}/stages/footage",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "95dc71e6-4a6b-4b1b-b9cc-64103febb9d8",
+      "name": "Bước 2 đã kết thúc",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2976,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.terminal }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "4a4dcebe-9090-4503-aee9-a2c24a4bad8b",
+      "name": "Bước 2 đạt yêu cầu",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        3216,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "succeeded",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "4db65b13-e9e9-4ad8-a818-083b2d033bbc",
+      "name": "Dừng vì lỗi bước 2",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        3456,
+        240
+      ],
+      "parameters": {
+        "errorMessage": "={{ $json.error || $json.message || 'Không đủ điều kiện hoàn thành công đoạn' }}"
+      }
+    },
+    {
+      "id": "e07bf741-9e1c-421c-87c1-e1a5b5577073",
+      "name": "3. Dựng video và tạo bộ nội dung",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        3760,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=http://127.0.0.1:9282/runs/{{ $json.run_id }}/stages/produce",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "32aaddc1-7765-49e2-97a4-ad9f40e07ca4",
+      "name": "Chờ 3",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        4000,
+        0
+      ],
+      "parameters": {
+        "amount": 30
+      },
+      "webhookId": "25eee9de-8837-4a97-ba8f-bb8a9ce89217"
+    },
+    {
+      "id": "0b892eed-f126-41eb-a637-82a8f4b90a11",
+      "name": "Tiến độ 3",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        4240,
+        0
+      ],
+      "parameters": {
+        "url": "=http://127.0.0.1:9282/runs/{{ $json.run_id }}/stages/produce",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "c6bac2ce-862b-481e-9c4c-a8c5a2c6c772",
+      "name": "Bước 3 đã kết thúc",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        4480,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.terminal }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "60c70197-3249-4cb3-97a7-dd954d0ebbf2",
+      "name": "Bước 3 đạt yêu cầu",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        4720,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "succeeded",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "d11b8ebb-c151-4c44-a312-63b7520c7a8c",
+      "name": "Dừng vì lỗi bước 3",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        4960,
+        240
+      ],
+      "parameters": {
+        "errorMessage": "={{ $json.error || $json.message || 'Không đủ điều kiện hoàn thành công đoạn' }}"
+      }
+    },
+    {
+      "id": "b01d329a-3534-4bd8-8be6-269c6e737373",
+      "name": "4. AI kiểm tra và sửa lỗi",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        5264,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=http://127.0.0.1:9282/runs/{{ $json.run_id }}/stages/qc",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "1da25c10-6344-493a-8f44-bb15bec8fe6d",
+      "name": "Chờ 4",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        5504,
+        0
+      ],
+      "parameters": {
+        "amount": 30
+      },
+      "webhookId": "cee19ad2-bad3-4ed5-a0c5-ae003a07ceaf"
+    },
+    {
+      "id": "a167e7e8-0f75-4e05-8baa-2b26a0a01a2d",
+      "name": "Tiến độ 4",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        5744,
+        0
+      ],
+      "parameters": {
+        "url": "=http://127.0.0.1:9282/runs/{{ $json.run_id }}/stages/qc",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "7266175a-0aa9-42a4-b326-f55bf28e83db",
+      "name": "Bước 4 đã kết thúc",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        5984,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.terminal }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "fb953a72-c9c0-4ae9-b2b1-5e7488a29188",
+      "name": "Bước 4 đạt yêu cầu",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        6224,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "succeeded",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "432a2c3e-6ef3-4f9b-9503-ddbbe1b6994e",
+      "name": "Dừng vì lỗi bước 4",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        6464,
+        240
+      ],
+      "parameters": {
+        "errorMessage": "={{ $json.error || $json.message || 'Không đủ điều kiện hoàn thành công đoạn' }}"
+      }
+    },
+    {
+      "id": "132dab88-ec04-4979-8a7d-caef489f5a44",
+      "name": "Bộ video hoàn chỉnh",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        6768,
+        0
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "done",
+              "name": "production_status",
+              "value": "Hoàn tất theo skill; chưa upload",
+              "type": "string"
+            },
+            {
+              "id": "files",
+              "name": "deliverables",
+              "value": "={{ $json.delivery.files }}",
+              "type": "array"
+            },
+            {
+              "id": "qc",
+              "name": "qc_report",
+              "value": "={{ $json.delivery.qc }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "84358573-b34c-4d84-9e0a-a3e80709c21c",
+      "name": "Đã phân tích nội dung",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        2688,
+        -80
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "stage",
+              "name": "production_stage",
+              "value": "analyzed",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "039132ab-7dc2-4277-b321-9186c248253b",
+      "name": "Đã chuẩn bị cảnh nền",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        3456,
+        0
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "stage",
+              "name": "production_stage",
+              "value": "footage_ready",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "e2d6d3ba-9ba4-4e15-b948-6e7ea417cb20",
+      "name": "Đã dựng bộ video",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        4960,
+        0
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "stage",
+              "name": "production_stage",
+              "value": "produced",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "717e1612-4910-42b1-b8bb-9de60640f7b5",
+      "name": "Đã thông qua AI QC",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        6464,
+        0
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "stage",
+              "name": "production_stage",
+              "value": "qc_passed",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "511b59f6-50b6-4b99-9697-afd9dc83ef4f",
+      "name": "Lượt sản xuất hiện tại",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        3968,
+        -704
+      ],
+      "parameters": {
+        "url": "={{ 'http://127.0.0.1:9282/queue/tickets/' + ($('Nhận video từ workflow chính').first().json.ticket_id || $('Nhận video từ workflow chính').first().json.body?.ticket_id) }}",
+        "options": {
+          "timeout": 75000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "78faceb6-c649-4f38-a4ce-d30c786f8173",
+      "name": "Đến lượt video này",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        4176,
+        -704
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.admitted }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "9000b2b9-7a62-4552-8117-6412439ac024",
+      "name": "Chờ lượt sản xuất",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        4400,
+        -704
+      ],
+      "parameters": {
+        "amount": 30
+      },
+      "webhookId": "4753b3bf-9ed1-4adb-99b3-d925fecdc63e"
+    },
+    {
+      "id": "cb1495ad-017c-491d-9abf-a774be3f0836",
+      "name": "Ghi nhận lỗi tác vụ 1",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1000,
+        450
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'http://127.0.0.1:9282/queue/tickets/' + $('Nhận video từ workflow chính').first().json.ticket_id + '/error' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({error:$json.error?.message || $json.error || $json.message || 'n8n không tiếp tục được tác vụ'}) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "f4fb8f2a-2453-4308-aa8e-cbfa010d00d0",
+      "name": "Ghi nhận lỗi tác vụ 2",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1500,
+        450
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'http://127.0.0.1:9282/queue/tickets/' + $('Nhận video từ workflow chính').first().json.ticket_id + '/error' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({error:$json.error?.message || $json.error || $json.message || 'n8n không tiếp tục được tác vụ'}) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "4853e258-74e5-4628-9654-1038a2cc46c8",
+      "name": "Ghi nhận lỗi tác vụ 3",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2000,
+        450
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'http://127.0.0.1:9282/queue/tickets/' + $('Nhận video từ workflow chính').first().json.ticket_id + '/error' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({error:$json.error?.message || $json.error || $json.message || 'n8n không tiếp tục được tác vụ'}) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "cea593c0-df38-4378-9b30-bf0192d73e41",
+      "name": "Ghi nhận lỗi tác vụ 4",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2500,
+        450
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'http://127.0.0.1:9282/queue/tickets/' + $('Nhận video từ workflow chính').first().json.ticket_id + '/error' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({error:$json.error?.message || $json.error || $json.message || 'n8n không tiếp tục được tác vụ'}) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "ac840c89-8480-43f9-b1a8-c99cfb3480b3",
+      "name": "Ghi nhận lỗi tác vụ 5",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        3000,
+        450
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'http://127.0.0.1:9282/queue/tickets/' + $('Nhận video từ workflow chính').first().json.ticket_id + '/error' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({error:$json.error?.message || $json.error || $json.message || 'n8n không tiếp tục được tác vụ'}) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "10b5fe22-9574-444a-93c2-e534fb914a86",
+      "name": "Dừng vì lỗi điều phối",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        1100,
+        450
+      ],
+      "parameters": {
+        "errorMessage": "={{ $json.error || 'Lỗi điều phối tác vụ video' }}"
+      }
+    },
+    {
+      "id": "7e54f585-45f7-4503-abe4-67bcaa249b43",
+      "name": "Video đã sẵn sàng",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1500,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return $input.all();"
+      }
+    },
+    {
+      "id": "6fdf0257-0fad-49d5-a949-2564634f05c7",
+      "name": "0. Tải video và thumbnail nguồn",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        4640,
+        -704
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'http://127.0.0.1:9282/queue/tickets/' + $json.ticket_id + '/fetch' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({}) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "637fa727-fb92-45a5-864a-bbb6f5a5d3d5",
+      "name": "Chờ 0",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        4864,
+        -704
+      ],
+      "parameters": {
+        "amount": 20
+      },
+      "webhookId": "6ca8510c-4d63-4a3e-876b-8aac18cb2db0"
+    },
+    {
+      "id": "cfec5ecb-a164-4aef-bdcd-80c83ebb491a",
+      "name": "Tiến độ 0",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        5088,
+        -704
+      ],
+      "parameters": {
+        "url": "={{ 'http://127.0.0.1:9282/queue/tickets/' + $json.ticket_id + '/fetch' }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "77483c00-bf20-41df-b0f7-78afe4315393",
+      "name": "Bước 0 đã kết thúc",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        5312,
+        -704
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.terminal }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "676c3285-4a73-48e6-abd0-c7893fe6fd02",
+      "name": "Bước 0 đạt yêu cầu",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        5536,
+        -704
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "succeeded",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "073a246e-f1bc-40ca-be4b-1b0ef04991af",
+      "name": "Dừng vì lỗi bước 0",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        5760,
+        -560
+      ],
+      "parameters": {
+        "errorMessage": "={{ $json.error || $json.message || 'Không tải được video nguồn' }}"
+      }
+    },
+    {
+      "id": "743f63c6-93f5-4e51-97d0-66a807c71d68",
+      "name": "Kiểm tra / bật worker",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        3744,
+        -560
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:9280/ensure",
+        "options": {
+          "timeout": 90000
+        }
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000
+    }
+  ],
+  "connections": {
+    "Kiểm tra nguồn và mở hồ sơ sản xuất": {
+      "main": [
+        [
+          {
+            "node": "Video đã sẵn sàng",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ghi nhận lỗi tác vụ 5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "1. AI phân tích nguồn": {
+      "main": [
+        [
+          {
+            "node": "Chờ 1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ghi nhận lỗi tác vụ 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chờ 1": {
+      "main": [
+        [
+          {
+            "node": "Tiến độ 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tiến độ 1": {
+      "main": [
+        [
+          {
+            "node": "Bước 1 đã kết thúc",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ghi nhận lỗi tác vụ 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bước 1 đã kết thúc": {
+      "main": [
+        [
+          {
+            "node": "Bước 1 đạt yêu cầu",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Chờ 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bước 1 đạt yêu cầu": {
+      "main": [
+        [
+          {
+            "node": "Đã phân tích nội dung",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Dừng vì lỗi bước 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2. AI tìm và chọn video nền": {
+      "main": [
+        [
+          {
+            "node": "Chờ 2",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ghi nhận lỗi tác vụ 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chờ 2": {
+      "main": [
+        [
+          {
+            "node": "Tiến độ 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tiến độ 2": {
+      "main": [
+        [
+          {
+            "node": "Bước 2 đã kết thúc",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ghi nhận lỗi tác vụ 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bước 2 đã kết thúc": {
+      "main": [
+        [
+          {
+            "node": "Bước 2 đạt yêu cầu",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Chờ 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bước 2 đạt yêu cầu": {
+      "main": [
+        [
+          {
+            "node": "Đã chuẩn bị cảnh nền",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Dừng vì lỗi bước 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3. Dựng video và tạo bộ nội dung": {
+      "main": [
+        [
+          {
+            "node": "Chờ 3",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ghi nhận lỗi tác vụ 3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chờ 3": {
+      "main": [
+        [
+          {
+            "node": "Tiến độ 3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tiến độ 3": {
+      "main": [
+        [
+          {
+            "node": "Bước 3 đã kết thúc",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ghi nhận lỗi tác vụ 3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bước 3 đã kết thúc": {
+      "main": [
+        [
+          {
+            "node": "Bước 3 đạt yêu cầu",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Chờ 3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bước 3 đạt yêu cầu": {
+      "main": [
+        [
+          {
+            "node": "Đã dựng bộ video",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Dừng vì lỗi bước 3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4. AI kiểm tra và sửa lỗi": {
+      "main": [
+        [
+          {
+            "node": "Chờ 4",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ghi nhận lỗi tác vụ 4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chờ 4": {
+      "main": [
+        [
+          {
+            "node": "Tiến độ 4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tiến độ 4": {
+      "main": [
+        [
+          {
+            "node": "Bước 4 đã kết thúc",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ghi nhận lỗi tác vụ 4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bước 4 đã kết thúc": {
+      "main": [
+        [
+          {
+            "node": "Bước 4 đạt yêu cầu",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Chờ 4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bước 4 đạt yêu cầu": {
+      "main": [
+        [
+          {
+            "node": "Đã thông qua AI QC",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Dừng vì lỗi bước 4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Đã phân tích nội dung": {
+      "main": [
+        [
+          {
+            "node": "2. AI tìm và chọn video nền",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Đã chuẩn bị cảnh nền": {
+      "main": [
+        [
+          {
+            "node": "3. Dựng video và tạo bộ nội dung",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Đã dựng bộ video": {
+      "main": [
+        [
+          {
+            "node": "4. AI kiểm tra và sửa lỗi",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Đã thông qua AI QC": {
+      "main": [
+        [
+          {
+            "node": "Bộ video hoàn chỉnh",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lượt sản xuất hiện tại": {
+      "main": [
+        [
+          {
+            "node": "Đến lượt video này",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ghi nhận lỗi tác vụ 5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Đến lượt video này": {
+      "main": [
+        [
+          {
+            "node": "0. Tải video và thumbnail nguồn",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Chờ lượt sản xuất",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ghi nhận lỗi tác vụ 1": {
+      "main": [
+        [
+          {
+            "node": "Dừng vì lỗi bước 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ghi nhận lỗi tác vụ 2": {
+      "main": [
+        [
+          {
+            "node": "Dừng vì lỗi bước 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ghi nhận lỗi tác vụ 3": {
+      "main": [
+        [
+          {
+            "node": "Dừng vì lỗi bước 3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ghi nhận lỗi tác vụ 4": {
+      "main": [
+        [
+          {
+            "node": "Dừng vì lỗi bước 4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ghi nhận lỗi tác vụ 5": {
+      "main": [
+        [
+          {
+            "node": "Dừng vì lỗi điều phối",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Video đã sẵn sàng": {
+      "main": [
+        [
+          {
+            "node": "1. AI phân tích nguồn",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "0. Tải video và thumbnail nguồn": {
+      "main": [
+        [
+          {
+            "node": "Chờ 0",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ghi nhận lỗi tác vụ 5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chờ 0": {
+      "main": [
+        [
+          {
+            "node": "Tiến độ 0",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tiến độ 0": {
+      "main": [
+        [
+          {
+            "node": "Bước 0 đã kết thúc",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ghi nhận lỗi tác vụ 5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bước 0 đã kết thúc": {
+      "main": [
+        [
+          {
+            "node": "Bước 0 đạt yêu cầu",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Chờ 0",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bước 0 đạt yêu cầu": {
+      "main": [
+        [
+          {
+            "node": "Kiểm tra nguồn và mở hồ sơ sản xuất",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Dừng vì lỗi bước 0",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Nhận video từ workflow chính": {
+      "main": [
+        [
+          {
+            "node": "Kiểm tra / bật worker",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chờ lượt sản xuất": {
+      "main": [
+        [
+          {
+            "node": "Kiểm tra / bật worker",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kiểm tra / bật worker": {
+      "main": [
+        [
+          {
+            "node": "Lượt sản xuất hiện tại",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "timezone": "Asia/Ho_Chi_Minh",
+    "saveExecutionProgress": true,
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "callerPolicy": "workflowsFromAList",
+    "callerIds": "EWFBQyzx4OKMoLPu"
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodeGroups": [
+    {
+      "id": "c2e97e7b-264b-488c-80e4-0198672bb85d",
+      "name": "1. AI phân tích nguồn",
+      "nodeIds": [
+        "5cfabaff-1417-43ef-90fb-58cbb8a0ba1f",
+        "0b998e7e-a77d-4729-8b26-b4aaf1eba148",
+        "264c0da6-6e4f-4841-83ac-32c2c3a39b18",
+        "5de5950d-750d-4865-ba09-f224fd0490c4",
+        "c76a0e90-76fc-4006-8cc0-7b78cdf045f2",
+        "4c7b8140-c5fe-4c2f-8dd7-b1e015642e91",
+        "84358573-b34c-4d84-9e0a-a3e80709c21c",
+        "cb1495ad-017c-491d-9abf-a774be3f0836"
+      ],
+      "description": "Đọc toàn bộ narration, cắt intro/outro, lập kế hoạch nội dung và cảnh."
+    },
+    {
+      "id": "2f2f1e39-1352-4f63-818d-e9a7452368ff",
+      "name": "2. AI tìm và chọn video nền",
+      "nodeIds": [
+        "df5548ff-de90-4966-9ae5-ad648ddf80d8",
+        "309cbbf2-1b7a-48a7-aec2-6a0ca9b6546c",
+        "53bc8693-2afe-4a1a-a539-ce8a63832a45",
+        "95dc71e6-4a6b-4b1b-b9cc-64103febb9d8",
+        "4a4dcebe-9090-4503-aee9-a2c24a4bad8b",
+        "4db65b13-e9e9-4ad8-a818-083b2d033bbc",
+        "039132ab-7dc2-4277-b321-9186c248253b",
+        "f4fb8f2a-2453-4308-aa8e-cbfa010d00d0"
+      ],
+      "description": "Chọn hoặc tải footage theo từng đoạn truyện; lưu nguồn và quyền sử dụng."
+    },
+    {
+      "id": "f33c52c6-f6f4-4a1e-b74b-721170940224",
+      "name": "3. Dựng video và tạo bộ nội dung",
+      "nodeIds": [
+        "e07bf741-9e1c-421c-87c1-e1a5b5577073",
+        "32aaddc1-7765-49e2-97a4-ad9f40e07ca4",
+        "0b892eed-f126-41eb-a637-82a8f4b90a11",
+        "c6bac2ce-862b-481e-9c4c-a8c5a2c6c772",
+        "60c70197-3249-4cb3-97a7-dd954d0ebbf2",
+        "d11b8ebb-c151-4c44-a312-63b7520c7a8c",
+        "e2d6d3ba-9ba4-4e15-b948-6e7ea417cb20",
+        "4853e258-74e5-4628-9654-1038a2cc46c8"
+      ],
+      "description": "Dựng cả tập qua VRS, tạo thumbnail tiếng Việt và metadata riêng."
+    },
+    {
+      "id": "0996c98e-b8a4-4ae8-a445-776c5ef60655",
+      "name": "4. AI kiểm tra và sửa lỗi",
+      "nodeIds": [
+        "b01d329a-3534-4bd8-8be6-269c6e737373",
+        "1da25c10-6344-493a-8f44-bb15bec8fe6d",
+        "a167e7e8-0f75-4e05-8baa-2b26a0a01a2d",
+        "7266175a-0aa9-42a4-b326-f55bf28e83db",
+        "fb953a72-c9c0-4ae9-b2b1-5e7488a29188",
+        "432a2c3e-6ef3-4f9b-9503-ddbbe1b6994e",
+        "717e1612-4910-42b1-b8bb-9de60640f7b5",
+        "132dab88-ec04-4979-8a7d-caef489f5a44",
+        "cea593c0-df38-4378-9b30-bf0192d73e41"
+      ],
+      "description": "AI kiểm tra nội dung/hình/tiếng, sửa lỗi; chỉ bàn giao khi QC đạt."
+    }
+  ],
+  "versionId": "4ebbc872-3795-42a9-a183-74dd1e4b42ea",
+  "versionCounter": 8,
+  "triggerCount": 0,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "versionMetadata": {
+    "name": "Added Kiểm tra / bật worker; updated Kiểm tra nguồn và mở hồ sơ sản xuất, 1. AI…",
+    "description": "Added nodes: Kiểm tra / bật worker\nUpdated nodes: Kiểm tra nguồn và mở hồ sơ sản xuất, 1. AI phân tích nguồn, Tiến độ 1, 2. AI tìm và chọn video nền, Tiến độ 2 and 12 more\nConnections: 3 added, 2 removed"
+  }
+}

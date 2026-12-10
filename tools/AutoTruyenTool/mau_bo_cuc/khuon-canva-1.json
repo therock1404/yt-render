@@ -1,0 +1,149 @@
+{
+  "name": "Khuôn canva 1",
+  "G": {
+    "col": 654,
+    "dark": 120,
+    "pal": "do-den-vang",
+    "brush": false,
+    "bg": "khong",
+    "font": "C:\\Users\\Xuyen\\Desktop\\AutoTruyenTool\\fonts\\ChakraPetch-Bold.ttf|0",
+    "side": "left",
+    "align": "trai",
+    "guides": [
+      60,
+      640
+    ],
+    "guides_y": [
+      238,
+      598
+    ],
+    "co_dinh": true,
+    "tach_dong": 1
+  },
+  "lines": [
+    {
+      "cx": 394,
+      "cy": 105,
+      "size": 16,
+      "w": 521,
+      "h": 24,
+      "pal": 0,
+      "seed": 3,
+      "bg": "khong",
+      "fg": [
+        255,
+        255,
+        255
+      ],
+      "sc": [
+        0,
+        0,
+        0
+      ],
+      "align": "trai",
+      "b": true,
+      "i": false,
+      "caps": true
+    },
+    {
+      "cx": 380,
+      "cy": 330,
+      "size": 34,
+      "w": 548,
+      "h": 47,
+      "pal": 1,
+      "seed": 10,
+      "bg": "khong",
+      "fg": [
+        255,
+        255,
+        255
+      ],
+      "sc": [
+        0,
+        0,
+        0
+      ],
+      "align": "trai",
+      "b": false,
+      "i": false,
+      "caps": true
+    },
+    {
+      "cx": 393,
+      "cy": 444,
+      "size": 58,
+      "w": 523,
+      "h": 83,
+      "pal": 2,
+      "seed": 17,
+      "bg": "khong",
+      "fg": [
+        255,
+        255,
+        255
+      ],
+      "sc": [
+        0,
+        0,
+        0
+      ],
+      "align": "trai",
+      "b": false,
+      "i": false,
+      "caps": true
+    },
+    {
+      "cx": 380,
+      "cy": 562,
+      "size": 22,
+      "w": 548,
+      "h": 39,
+      "pal": 3,
+      "seed": 24,
+      "bg": "khong",
+      "fg": [
+        255,
+        255,
+        255
+      ],
+      "sc": [
+        0,
+        0,
+        0
+      ],
+      "align": "trai",
+      "b": true,
+      "i": false,
+      "caps": true
+    },
+    {
+      "cx": 383,
+      "cy": 629,
+      "size": 17,
+      "w": 543,
+      "h": 24,
+      "pal": 0,
+      "seed": 31,
+      "bg": "khoi",
+      "fg": [
+        255,
+        255,
+        255
+      ],
+      "bgc": [
+        205,
+        0,
+        0
+      ],
+      "no_sc": true,
+      "align": "trai",
+      "b": true,
+      "i": false,
+      "caps": true,
+      "hug": true
+    }
+  ],
+  "anh_mo_ta": "News-thumbnail composition: the LEFT half of the frame (0%-52% of the width, 33%-85% of the height) is calm street / wall / car side with no faces, kept for five lines of text. The main action is center-right (about 58%-84% of the width) with faces at about 15%-35% of the height; a second group may stand on the far right (86%-98%). The top third above the text and the bottom 15% stay photo only.",
+  "anh": "khuon-canva-1.jpg"
+}

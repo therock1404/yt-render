@@ -1,0 +1,53 @@
+# ===================================================================
+# YÊU CẦU LUÔN CÓ — bộ: tự tạo 1
+# -------------------------------------------------------------------
+# FILE NÀY LÀM GÌ?
+#   Mỗi lần tool nhờ AI (Flow, Gemini, ChatGPT) vẽ ảnh nền thumbnail, các dòng
+#   KHÔNG bắt đầu bằng dấu # trong file này được nối vào CUỐI prompt ảnh, dưới
+#   tiêu đề "ALWAYS-ON REALISM RULES". Chúng áp dụng cho MỌI truyện.
+#   Phần riêng của từng truyện (khoảnh khắc, nơi chốn, nhân vật, vùng chữ) KHÔNG nằm ở đây:
+#   nó nằm ở mau_prompt_anh.txt và nút "Sửa cảnh ảnh…" trong tab 5.
+#
+# CÁCH ĐỌC / CÁCH SỬA
+#   - Dòng bắt đầu bằng # là ghi chú và bản dịch tiếng Việt cho BẠN đọc. Tool KHÔNG gửi cho AI.
+#   - Mỗi yêu cầu là 1 dòng tiếng Anh bắt đầu bằng "- ". Viết tiếng Anh để Flow hiểu đúng.
+#     Ngay trên mỗi dòng tiếng Anh là dòng "# VN:" dịch nghĩa dòng đó.
+#   - Dòng có [US] tự BỎ khi truyện diễn ra ở Việt Nam (tool đọc nơi chốn trong "Sửa cảnh ảnh…").
+#   - Muốn tắt 1 yêu cầu: thêm dấu # vào đầu dòng tiếng Anh đó.
+#   - Muốn thêm yêu cầu: viết 1 dòng "- ..." bằng tiếng Anh (và 1 dòng "# VN: ..." để nhớ nghĩa).
+#   - Sửa xong bấm Lưu. Lần tạo ảnh sau tool tự dùng bản mới.
+#   - Đổi bộ yêu cầu khác: tab 5 · Ảnh · Ghép → ô sổ xuống "Yêu cầu luôn có".
+#     Xóa file này thì lần mở tool sau sẽ tạo lại bản gốc.
+#
+# BỘ NÀY HỢP VỚI: khi muốn mẫu prompt ảnh hoặc ảnh mẫu tự quyết phong cách; chỉ chặn lỗi tay, da nhựa, chữ trên ảnh.
+# ===================================================================
+
+# --- CHỈ CHỐNG LỖI HAY GẶP (để mẫu prompt ảnh tự quyết phong cách) ---
+# VN: Mặt và da như người thật, không bóng nhựa, không sáp, mắt không vô hồn.
+- Faces and skin look like real people: no plastic or waxy skin, no dead eyes.
+# VN: Bàn tay đúng: mỗi tay 5 ngón.
+- Hands are anatomically correct, with five fingers each.
+# VN: Mọi người đều là người lớn, mặc quần áo đầy đủ.
+- Every person is an adult and fully dressed.
+# VN: Không có chữ, số hay logo đọc được ở bất kỳ đâu trong ảnh.
+- No readable text, numbers or logos anywhere in the image.
+# VN: Ảnh 16:9 tràn viền, góc vuông sắc: không bo góc, không viền, không khung, không tối góc, không watermark.
+- Full-bleed 16:9 rectangular image with sharp square corners, edge to edge: no rounded corners, no border, no frame, no vignette, no watermark.
+# VN: Đừng hoàn thiện bề mặt mịn màng. Để lại nguyên những gợn sóng nhỏ trên da, tóc, và vải quần áo
+- Do not smooth out the surfaces. Leave the small natural ripples and irregularities on the skin, hair, and clothing fabric intact
+# VN: Đừng đặt ngay chính giữa. Hãy đặt theo kiểu như chụp mà không cần tạo dáng khi đang đi bộ
+- Do not place the subject dead center. Frame it as if the photo was taken candidly, without posing, while walking
+# VN: Đừng chiếu ánh sáng đều khắp toàn bộ. Ánh sáng chỉ chiếu từ một phía, và những bóng tối có thể tạo ra ở phía đối diện
+- Do not light the entire scene evenly. Light comes from only one side, allowing shadows to form on the opposite side
+# VN: Đừng chụp tất cả mọi thứ đều rõ nét. Hãy giữ lại chút rung lắc như khi chụp cầm tay, và một chút lệch tiêu cự
+- Do not render everything in sharp focus. Keep a slight shake as in a handheld shot, and a touch of missed focus
+# VN: Đừng làm mịn da. Để nguyên lỗ chân lông, lông tơ, và những nếp nhăn nhỏ
+- Do not smooth the skin. Leave the pores, fine vellus hair, and small wrinkles intact
+# VN: Đừng dọn dẹp nền quá sạch sẽ. Hãy để đồ đạc của những người đang sống ở đó hơi lộn xộn một chút, để vậy
+- Do not clean up the background too much. Leave the belongings of the people who live there slightly messy, just as they are
+
+# --- BỐI CẢNH NƯỚC MỸ (2 dòng [US] tự bỏ khi truyện ở Việt Nam) ---
+# VN: Bối cảnh rõ ràng là nước Mỹ: nhà, đường phố, xe, biển số, hộp thư, cột điện, nội thất, vật liệu đúng kiểu tiểu bang trong truyện. Không có kiến trúc châu Á hay châu Âu.
+- [US] The setting is clearly the United States: American-style houses, streets, cars, license plates, mailboxes, power lines, interiors and building materials typical of the state in the story. Never Asian or European architecture.
+# VN: Luôn có 1 lá cờ Mỹ thật xuất hiện tự nhiên (hiên nhà, cột cờ, tường, tòa án, văn phòng, cửa kính tiệm): hơi phai, đúng sao và sọc, thấy một phần cũng được; nằm ở vùng nhân vật hoặc hậu cảnh, không lọt vào vùng chữ, không che mặt ai.
+- [US] A real American flag always appears naturally somewhere in the scene (a porch bracket, a flagpole, a wall, a courthouse, an office or a store window): slightly faded, correct stars and stripes, partly visible is fine. It sits in the action area or the background, never inside the text zone and never covering a face.

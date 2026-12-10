@@ -1,0 +1,457 @@
+{
+  "updatedAt": "2026-12-10T01:05:29.320Z",
+  "createdAt": "2026-12-03T06:26:22.977Z",
+  "id": "EWFBQyzx4OKMoLPu",
+  "name": "YouTube — Sản xuất video kể chuyện",
+  "description": "Sản xuất trọn bộ theo skill: AI phân tích nguồn đầy đủ, tìm footage, VRS render, thumbnail/metadata, AI QC và sửa lỗi; chỉ bàn giao khi đạt.",
+  "active": false,
+  "isArchived": false,
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "YouTube — Tạo video theo skill",
+        "formDescription": "Bấm Tiếp tục để chọn kênh, số video mỗi kênh và số video xử lý đồng thời. Workflow tự quét kênh nguồn và tải video.",
+        "formFields": {
+          "values": []
+        },
+        "options": {
+          "appendAttribution": false,
+          "buttonLabel": "Tiếp tục",
+          "path": "youtube-video-producer"
+        }
+      },
+      "id": "2dbc6401-2d7d-40a1-8197-4bea42e01ddb",
+      "name": "Bắt đầu sản xuất — chọn kênh",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        -128,
+        -832
+      ],
+      "webhookId": "faa1aa5c-3111-43cb-a71c-2c2cae9d2346"
+    },
+    {
+      "parameters": {
+        "url": "http://127.0.0.1:9282/form/channels",
+        "options": {
+          "timeout": 75000
+        }
+      },
+      "id": "0e6931c2-8a47-42e1-a493-d0afce68aeb9",
+      "name": "Lấy danh sách kênh cho form",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        224,
+        -704
+      ],
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "defineForm": "json",
+        "jsonOutput": "={{ JSON.stringify($json.fields) }}",
+        "options": {
+          "formTitle": "Chọn kênh và số video",
+          "formDescription": "Chọn một hoặc nhiều kênh, số video cần làm mỗi kênh và số video xử lý đồng thời (mặc định 1). Workflow tự quét kênh nguồn, tự tải video và thumbnail nguồn; không cần chọn video.",
+          "buttonLabel": "Bắt đầu sản xuất",
+          "appendAttribution": false
+        }
+      },
+      "id": "f9f8fc3d-b9a8-4d17-a8f2-fecd6c3788cd",
+      "name": "Chọn kênh YouTube",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.5,
+      "position": [
+        448,
+        -704
+      ],
+      "webhookId": "8ce65b9d-90d6-4712-adf4-5746209ead45"
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "Đã nhận đợt tạo video",
+        "completionMessage": "={{ 'Đã nhận ' + $json.total + ' video. Tối đa ' + $json.limit + ' video xử lý đồng thời. Mở Executions để xem đợt và tác vụ của từng video.' }}",
+        "options": {}
+      },
+      "id": "c2ae99d9-f6b2-4b87-9385-023765bf6b79",
+      "name": "Thông báo đã xếp hàng",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.5,
+      "position": [
+        3744,
+        -704
+      ],
+      "webhookId": "c69c82f9-87ad-4109-9af0-c25f2b729dc3"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:9282/queue/batches",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({...$json,execution_id:$execution.id}) }}",
+        "options": {
+          "timeout": 900000
+        }
+      },
+      "id": "7c85afb0-3c49-4eab-b809-e268597ec5a6",
+      "name": "Xếp hàng video từ form",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        3296,
+        -704
+      ],
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "8e9897f6-aec3-4d45-bc3b-e2f0a5fcaea4",
+      "name": "Chuẩn hóa các kênh đã chọn",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        -700
+      ],
+      "parameters": {
+        "jsCode": "const b=$json;let values=b.channel_choice;\nif(typeof values==='string'){try{values=JSON.parse(values)}catch{values=[values]}}\nif(!Array.isArray(values)||!values.length)throw new Error('Chọn ít nhất một kênh');\nconst keys=values.map(v=>v.split(' | ')[0]),max_parallel=Number(b.max_parallel||1),count=Number(b.video_count||1);\nif(!Number.isInteger(max_parallel)||max_parallel<1||max_parallel>4)throw new Error('Chọn 1–4 video đồng thời');\nif(!Number.isInteger(count)||count<1||count>10)throw new Error('Số video mỗi kênh phải từ 1 đến 10');\nlet ai=b['ai']||b['AI sử dụng (không chọn = theo cấu hình mặc định; chọn nhiều thì chạy lần lượt Gemini → Claude CLI → Codex CLI khi AI trước hết hạn mức/lỗi)']||[];\nif(typeof ai==='string'){try{ai=JSON.parse(ai)}catch{ai=[ai]}}\nreturn [{json:{keys,count,max_parallel,ai,raw_form:b}}];"
+      }
+    },
+    {
+      "id": "b5ec1251-a231-49cd-91d4-ed3b06509cd3",
+      "name": "Tách tác vụ cho từng video",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4100,
+        -700
+      ],
+      "parameters": {
+        "jsCode": "return $json.jobs.map(job=>({json:job}));"
+      }
+    },
+    {
+      "id": "47dfa9fb-ecc1-4bfb-a7d7-18a769e81319",
+      "name": "Sản xuất các video đã chọn",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        4320,
+        -700
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "cash2S0DEQE9n630",
+          "cachedResultName": "YouTube — Tác vụ sản xuất video (nội bộ)"
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      }
+    },
+    {
+      "id": "4d4c3049-4cd0-45f2-a309-29f1eea83b17",
+      "name": "Tiến độ cả đợt",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        4540,
+        -700
+      ],
+      "parameters": {
+        "url": "={{ 'http://127.0.0.1:9282/queue/batches/' + $('Xếp hàng video từ form').first().json.batch_id }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000,
+      "executeOnce": true
+    },
+    {
+      "id": "9072bf48-3bb4-405e-a956-dad9dfa0b380",
+      "name": "Đợt đã kết thúc",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        4760,
+        -700
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.terminal }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "5cbb0d07-3a34-4805-aa44-837fc357732c",
+      "name": "Chờ tiến độ các video",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        4760,
+        -450
+      ],
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 30,
+        "unit": "seconds"
+      },
+      "webhookId": "9788bc2b-d786-47bf-9e45-ddff5b3ac1c2"
+    },
+    {
+      "id": "ad8fe4ad-f055-4781-9864-cf43a3408489",
+      "name": "Kết quả từng video",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4980,
+        -700
+      ],
+      "parameters": {
+        "jsCode": "const b=$json;\nif (b.failed > 0) {\n  const failures=b.jobs.filter(j=>j.queue_status==='failed').map(j=>`${j.channel_key}/${j.episode}: ${j.error || 'Lỗi sản xuất'}`);\n  throw new Error(`Đợt ${b.batch_id}: ${b.succeeded}/${b.total} video thành công; ${b.failed} lỗi. `+failures.join('; '));\n}\nreturn [{json:{batch_id:b.batch_id,total:b.total,succeeded:b.succeeded,failed:b.failed,max_parallel:b.limit,videos:b.jobs.map(j=>({channel_key:j.channel_key,episode:j.episode,status:j.queue_status,run_id:j.run_id,error:j.error})),production_status:b.failed?'Đợt kết thúc, có video lỗi; xem từng tác vụ':'Các video đã hoàn tất'}}];"
+      }
+    },
+    {
+      "id": "8169bd19-e6a3-4713-a526-00e59915eb42",
+      "name": "Kiểm tra / bật worker",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        0,
+        220
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:9280/ensure",
+        "options": {
+          "timeout": 90000
+        }
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000
+    }
+  ],
+  "connections": {
+    "Lấy danh sách kênh cho form": {
+      "main": [
+        [
+          {
+            "node": "Chọn kênh YouTube",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chọn kênh YouTube": {
+      "main": [
+        [
+          {
+            "node": "Chuẩn hóa các kênh đã chọn",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Thông báo đã xếp hàng": {
+      "main": [
+        [
+          {
+            "node": "Tách tác vụ cho từng video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Xếp hàng video từ form": {
+      "main": [
+        [
+          {
+            "node": "Thông báo đã xếp hàng",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tách tác vụ cho từng video": {
+      "main": [
+        [
+          {
+            "node": "Sản xuất các video đã chọn",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sản xuất các video đã chọn": {
+      "main": [
+        [
+          {
+            "node": "Tiến độ cả đợt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tiến độ cả đợt": {
+      "main": [
+        [
+          {
+            "node": "Đợt đã kết thúc",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Đợt đã kết thúc": {
+      "main": [
+        [
+          {
+            "node": "Kết quả từng video",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Chờ tiến độ các video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chờ tiến độ các video": {
+      "main": [
+        [
+          {
+            "node": "Tiến độ cả đợt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chuẩn hóa các kênh đã chọn": {
+      "main": [
+        [
+          {
+            "node": "Xếp hàng video từ form",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bắt đầu sản xuất — chọn kênh": {
+      "main": [
+        [
+          {
+            "node": "Kiểm tra / bật worker",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kiểm tra / bật worker": {
+      "main": [
+        [
+          {
+            "node": "Lấy danh sách kênh cho form",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "timezone": "Asia/Ho_Chi_Minh",
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "binaryMode": "separate",
+    "saveExecutionProgress": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodeGroups": [
+    {
+      "id": "d8d19a34-a253-4546-9ee9-05b2b02e451c",
+      "name": "Chọn kênh và nguồn",
+      "nodeIds": [
+        "0e6931c2-8a47-42e1-a493-d0afce68aeb9",
+        "f9f8fc3d-b9a8-4d17-a8f2-fecd6c3788cd",
+        "7c85afb0-3c49-4eab-b809-e268597ec5a6",
+        "c2ae99d9-f6b2-4b87-9385-023765bf6b79",
+        "8e9897f6-aec3-4d45-bc3b-e2f0a5fcaea4"
+      ],
+      "description": "Chọn nhiều kênh, nhiều nguồn và giới hạn đồng thời. Tự bổ sung khi kênh hết nguồn."
+    },
+    {
+      "id": "b6ec94c3-44c6-46dd-baa5-2da551b122f2",
+      "name": "Theo dõi đợt sản xuất",
+      "nodeIds": [
+        "b5ec1251-a231-49cd-91d4-ed3b06509cd3",
+        "47dfa9fb-ecc1-4bfb-a7d7-18a769e81319",
+        "4d4c3049-4cd0-45f2-a309-29f1eea83b17",
+        "9072bf48-3bb4-405e-a956-dad9dfa0b380",
+        "5cbb0d07-3a34-4805-aa44-837fc357732c",
+        "ad8fe4ad-f055-4781-9864-cf43a3408489"
+      ],
+      "description": "Mỗi video có tác vụ riêng; giới hạn mặc định 1 và có thể chọn 2–4 khi bắt đầu."
+    }
+  ],
+  "versionId": "e5441137-e3a8-474e-a633-3a1c5e76439a",
+  "versionCounter": 30,
+  "triggerCount": 1,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "versionMetadata": {
+    "name": "Added Kiểm tra / bật worker; updated Lấy danh sách kênh cho form, Xếp hàng vide…",
+    "description": "Added nodes: Kiểm tra / bật worker\nUpdated nodes: Lấy danh sách kênh cho form, Xếp hàng video từ form, Tiến độ cả đợt\nConnections: 2 added, 1 removed"
+  }
+}

@@ -1,0 +1,368 @@
+{
+  "updatedAt": "2026-12-03T15:01:27.000Z",
+  "createdAt": "2026-12-01T13:59:33.848Z",
+  "id": "hzN6lxY2ljLwoU8X",
+  "name": "YouTube — Daily channel monitor",
+  "description": null,
+  "active": false,
+  "isArchived": true,
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "id": "53000000-0000-4000-8000-000000000001",
+      "name": "Every day at 08:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        256
+      ]
+    },
+    {
+      "id": "96068565-8c76-42d3-be07-4cc769ee0d7b",
+      "name": "Đọc danh sách kênh dùng chung",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "parameters": {
+        "url": "http://127.0.0.1:9281/channels",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "position": [
+        230,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const end=new Date(); const start=new Date(end); start.setUTCDate(start.getUTCDate()-28);\nreturn $json.channels.filter(c=>c.monitor_enabled&&c.youtube_channel_id).map(c=>({json:{...c,channelKey:c.channel_key,channelId:c.youtube_channel_id,period:{startDate:start.toISOString().slice(0,10),endDate:end.toISOString().slice(0,10)},metrics:['views','estimatedMinutesWatched','averageViewDuration','subscribersGained','subscribersLost'],dashboardState:'requires verified Analytics OAuth',note:'Read from shared registry; no analytics values are fabricated.'}}));"
+      },
+      "id": "53000000-0000-4000-8000-000000000002",
+      "name": "1. Channel registry and 28-day window",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        288,
+        256
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://youtubeanalytics.googleapis.com/v2/reports",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "ids",
+              "value": "=channel=={{$json.channelId}}"
+            },
+            {
+              "name": "startDate",
+              "value": "={{$json.period.startDate}}"
+            },
+            {
+              "name": "endDate",
+              "value": "={{$json.period.endDate}}"
+            },
+            {
+              "name": "metrics",
+              "value": "views,estimatedMinutesWatched,averageViewDuration,subscribersGained,subscribersLost"
+            },
+            {
+              "name": "dimensions",
+              "value": "day"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "53000000-0000-4000-8000-000000000003",
+      "name": "2. YouTube Analytics API (OAuth required)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        576,
+        256
+      ],
+      "disabled": true,
+      "notes": "Add OAuth2 credential with YouTube Analytics read-only scope and channel ID before enabling. This node is deliberately disabled until account access is configured."
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{json:{dashboard:{period:$json.period || {startDate:'',endDate:''}, channel:$json.name || 'unconfigured channel', views:$json.views ?? null, watchMinutes:$json.estimatedMinutesWatched ?? null, averageViewSeconds:$json.averageViewDuration ?? null, subscribersGained:$json.subscribersGained ?? null, subscribersLost:$json.subscribersLost ?? null, alert:'When connected, compare current 28 days with prior 28 days and flag large drops; no thresholds are enabled yet.'}, state:'waiting for YouTube OAuth and channel IDs'}}];"
+      },
+      "id": "53000000-0000-4000-8000-000000000004",
+      "name": "3. Build report row and alerts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        256
+      ]
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "value": "YouTube Channel Monitor",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "channel_name",
+              "displayName": "channel_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "channel_id",
+              "displayName": "channel_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "period_start",
+              "displayName": "period_start",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "period_end",
+              "displayName": "period_end",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "views",
+              "displayName": "views",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "watch_minutes",
+              "displayName": "watch_minutes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "video_id",
+              "displayName": "video_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "video_title",
+              "displayName": "video_title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "impressions",
+              "displayName": "impressions",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "ctr",
+              "displayName": "ctr",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "avg_view_seconds",
+              "displayName": "avg_view_seconds",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "subscribers_gained",
+              "displayName": "subscribers_gained",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "subscribers_lost",
+              "displayName": "subscribers_lost",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "alert",
+              "displayName": "alert",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "checked_at",
+              "displayName": "checked_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        947.0834312573443,
+        256
+      ],
+      "id": "39fefeae-9ee1-435c-a824-ca4cdec32fee",
+      "name": "Insert row"
+    }
+  ],
+  "connections": {
+    "Every day at 08:00": {
+      "main": [
+        [
+          {
+            "node": "Đọc danh sách kênh dùng chung",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "1. Channel registry and 28-day window": {
+      "main": [
+        [
+          {
+            "node": "2. YouTube Analytics API (OAuth required)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2. YouTube Analytics API (OAuth required)": {
+      "main": [
+        [
+          {
+            "node": "3. Build report row and alerts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3. Build report row and alerts": {
+      "main": [
+        [
+          {
+            "node": "Insert row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Đọc danh sách kênh dùng chung": {
+      "main": [
+        [
+          {
+            "node": "1. Channel registry and 28-day window",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Ho_Chi_Minh",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "nodeGroups": [],
+  "versionId": "8040ac6f-dd89-497a-b700-3f1d538d6afe",
+  "versionCounter": 7,
+  "triggerCount": 0,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "versionMetadata": {
+    "name": null,
+    "description": null
+  }
+}
