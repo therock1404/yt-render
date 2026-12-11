@@ -11,6 +11,7 @@ from pathlib import Path
 MAX_CLIPS = 30
 ROUNDS = 8
 ROUNDS_EMPTY = 10  # a channel with no library yet needs several batches of clips
+ROUNDS_UNMATCHED = 3  # extra searches for scenes whose keywords no library clip carries
 
 SCHEMA = {
     'type': 'object', 'additionalProperties': False,

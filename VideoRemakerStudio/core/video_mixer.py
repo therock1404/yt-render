@@ -246,6 +246,7 @@ BT709_TAGS = "setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:r
 BG_RANDOM_SEGMENTS = True      # Mặc định (công tắc "Băm nhỏ video nền + hiệu ứng" ở tab Trạm trộn). False = ghép nguyên clip gốc
 BG_SEG_MIN_SEC = 120           # Độ dài mỗi đoạn cắt: 2 phút ...
 BG_SEG_MAX_SEC = 240           # ... đến 4 phút
+BG_PARALLEL = 1               # Số đoạn nền dựng cùng lúc (workflow n8n có thể tăng)
 BG_FLIP_CHANCE = 0.5           # Xác suất lật ngang
 BG_ZOOM_PCT = 0.08             # Zoom chậm tối đa 8% trong cả đoạn
 BG_PAN_PCT = 0.10              # Lia chậm: phóng 110% rồi trượt hết phần dư
@@ -689,9 +690,10 @@ class VideoMixer:
             os.replace(tmp, out)
             return True, real, ""
 
-        for i, e in enumerate(plan, 1):
-            if e["done"] and (seg_dir / f"seg_{i:03d}.mp4").exists():
-                continue
+        state_lock = threading.Lock()
+
+        def build_segment(i, e):
+            """Dựng, thử lại / thay clip và ghi trạng thái 1 đoạn; trả False khi được yêu cầu dừng."""
             if self.should_stop and self.should_stop():
                 self._log("⏹️ Đã dừng dựng nền theo yêu cầu (các đoạn đã xong vẫn được giữ lại).")
                 return False
@@ -709,21 +711,36 @@ class VideoMixer:
                 alt_seg = min(e["seg"], durations.get(alt, e["seg"]))
                 alt_start = rng.uniform(0, max(0.0, durations.get(alt, alt_seg) - alt_seg))
                 self._log(f"  -> ⚠️ Đoạn {i} vẫn lỗi ({err}) → thay bằng {Path(alt).name}")
-                e.update({"clip": alt, "start": alt_start, "seg": alt_seg})
-                self._apply_segment_filter(e, durations, rng)
+                with state_lock:   # luồng khác có thể đang ghi trạng thái ra đĩa
+                    e.update({"clip": alt, "start": alt_start, "seg": alt_seg})
+                    self._apply_segment_filter(e, durations, rng)
                 ok, real, err = render_segment(i, e, 3)
-            if not ok:
-                self._log(f"  -> ❌ Đoạn {i} không dựng được ({err}), bỏ qua — nền sẽ được lặp lại cho đủ độ dài.")
-                e["skip"] = True
-            else:
-                e["done"], e["real"] = True, real
-            _json_save(state_path, state)  # lưu ngay: máy sập vẫn giữ được đoạn này
-            if ok:
-                elapsed = time.time() - t0
-                left = sum(1 for x in plan if not x["done"] and not x.get("skip"))
-                done_now = max(1, sum(1 for x in plan[:i] if x["done"]))
-                eta = elapsed / done_now * left if left else 0
-                self._log(f"  -> 🎞️ [{i}/{len(plan)}] {Path(e['clip']).name} @ {_fmt_hms(e['start'])} ({_fmt_hms(real)}) · {e['desc']} · còn ~{_fmt_hms(eta)}")
+            with state_lock:
+                if not ok:
+                    self._log(f"  -> ❌ Đoạn {i} không dựng được ({err}), bỏ qua — nền sẽ được lặp lại cho đủ độ dài.")
+                    e["skip"] = True
+                else:
+                    e["done"], e["real"] = True, real
+                _json_save(state_path, state)  # lưu ngay: máy sập vẫn giữ được đoạn này
+                if ok:
+                    elapsed = time.time() - t0
+                    left = sum(1 for x in plan if not x["done"] and not x.get("skip"))
+                    done_now = max(1, sum(1 for x in plan[:i] if x["done"]))
+                    eta = elapsed / done_now * left if left else 0
+                    self._log(f"  -> 🎞️ [{i}/{len(plan)}] {Path(e['clip']).name} @ {_fmt_hms(e['start'])} ({_fmt_hms(real)}) · {e['desc']} · còn ~{_fmt_hms(eta)}")
+            return True
+
+        todo = [(i, e) for i, e in enumerate(plan, 1) if not (e["done"] and (seg_dir / f"seg_{i:03d}.mp4").exists())]
+        if BG_PARALLEL > 1 and len(todo) > 1:
+            from concurrent.futures import ThreadPoolExecutor
+            self._log(f"⚡ Dựng {BG_PARALLEL} đoạn nền cùng lúc.")
+            with ThreadPoolExecutor(max_workers=BG_PARALLEL) as ex:
+                if not all(list(ex.map(lambda a: build_segment(*a), todo))):
+                    return False
+        else:
+            for i, e in todo:
+                if not build_segment(i, e):
+                    return False
 
         done = [(seg_dir / f"seg_{i:03d}.mp4", e["real"]) for i, e in enumerate(plan, 1)
                 if e["done"] and (seg_dir / f"seg_{i:03d}.mp4").exists()]

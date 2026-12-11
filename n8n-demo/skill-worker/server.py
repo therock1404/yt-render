@@ -27,7 +27,6 @@ import footage_select
 import stock_search
 import packaging
 import source_fetch
-import thumbnail_pattern
 from video_ai_budget import run_bounded
 from channel_stock import record_selection
 from footage_coverage import prepare_brief as stock_inventory
@@ -46,11 +45,11 @@ STAGES = ('analyze', 'footage', 'produce', 'qc')
 REQUIRED_ARTIFACTS = {
     'analyze': ['source_transcript.json', 'source_transcript.srt', 'source_transcript.txt', 'content_plan.json'],
     'footage': ['scene_plan.json'],
-    'produce': ['final_candidate.mp4', 'final.srt', 'technical_qc.json', 'upload_metadata.txt', 'metadata.json'],
+    'produce': ['final_candidate.mp4', 'final.srt', 'technical_qc.json'],
     'qc': ['editorial_qc.json'],
 }
 QC_KEYS = ('story_preserved', 'intro_outro_removed', 'last_spoken_line', 'subtitle_timing',
-           'visual_relevance', 'footage_rights', 'thumbnail_prompt', 'metadata_accuracy', 'brand')
+           'visual_relevance', 'footage_rights')
 
 
 def now():
@@ -93,7 +92,7 @@ def intake(data):
     manifest_path = project / 'working/project_manifest.json'
     manifest = read(manifest_path) if manifest_path.is_file() else {}
     # After delivery the episode root holds the final files and working/ (with its manifest) is removed.
-    root_delivered = any(project.glob('*_Video*.mp4')) and (project / 'upload_metadata.txt').is_file()
+    root_delivered = any(project.glob('*_Video*.mp4'))
     legacy_delivered = manifest.get('status') == 'rendered_and_qc_passed' and any((project / 'deliverables').glob('*.mp4'))
     if root_delivered or legacy_delivered:
         raise ValueError('Episode is already delivered; choose a new episode folder')
@@ -247,9 +246,7 @@ def finalize(context):
         raise ValueError('Editorial QC did not pass every required check')
     if any(not qc.get('evidence', {}).get(k) for k in QC_KEYS):
         raise ValueError('Editorial QC lacks concrete evidence for a required check')
-    plan, metadata = read(work / 'content_plan.json'), read(work / 'metadata.json')
-    if len(metadata.get('description', '').strip()) < 80 or metadata['description'].strip() == metadata.get('title', '').strip():
-        raise ValueError('Description needs an accurate distinct story synopsis')
+    plan = read(work / 'content_plan.json')
     technical = probe(work / 'final_candidate.mp4')
     v = next(s for s in technical['streams'] if s['codec_type'] == 'video')
     expected = sum(p['end'] - p['start'] for p in plan['keep_ranges'])
@@ -261,8 +258,7 @@ def finalize(context):
     if not re.fullmatch(r'[\w-]{1,100}', basename):
         raise ValueError('Invalid output basename')
     # Final files live directly in the episode root (SKILL.md); no deliverables folder.
-    outputs = {work / 'final_candidate.mp4': project / f'{basename}.mp4',
-               work / 'upload_metadata.txt': project / 'upload_metadata.txt'}
+    outputs = {work / 'final_candidate.mp4': project / f'{basename}.mp4'}
     source_thumbnail = Path(context.get('source_thumbnail') or '')
     if source_thumbnail.is_file():
         outputs[source_thumbnail] = project / f'{basename}_source_thumbnail.jpg'
@@ -449,13 +445,27 @@ def run_stage(run_id, stage):
             update_stage(run_id, stage, message='Chọn footage bằng code theo tag và bộ xếp lịch (không gọi AI)')
             stock_inventory(context, CHANNELS)
             added_total = 0
-            max_rounds, refill_round = stock_search.ROUNDS, -1
+            max_rounds, refill_round, match_rounds = stock_search.ROUNDS, -1, 0
             while True:
                 refill_round += 1
                 (work / 'footage_selection_report.json').unlink(missing_ok=True)
                 try:
                     report = footage_select.select(context)
-                    break
+                    if not report.get('unmatched'):
+                        break
+                    if match_rounds >= stock_search.ROUNDS_UNMATCHED:
+                        report['search_exhausted'] = True
+                        write(work / 'footage_selection_report.json', report)
+                        break
+                    match_rounds += 1
+                    update_stage(run_id, stage, message=f"Cảnh {report['unmatched']} chưa có clip khớp; "
+                                                        f"tìm thêm clip Pexels, vòng {match_rounds}")
+                    try:
+                        added_total += stock_search.refill(
+                            context, report, read(work / 'content_plan.json'),
+                            lambda text, schema: ai_json(run_id, stage, 'stock_search', context, text, schema), probe)
+                    except (RuntimeError, ValueError) as exc:
+                        print('stock search for unmatched scenes failed: ' + ascii(str(exc)), flush=True)
                 except ValueError as exc:
                     shortage = read(work / 'footage_selection_report.json') if (work / 'footage_selection_report.json').is_file() else None
                     if shortage and shortage.get('library_clips') == 0:
@@ -463,9 +473,14 @@ def run_stage(run_id, stage):
                     if refill_round >= max_rounds or not shortage or shortage.get('feasible', True):
                         raise
                     update_stage(run_id, stage, message=f'Kho clip thiếu ({exc}); tìm và tải thêm clip Pexels, vòng {refill_round + 1}')
-                    added = stock_search.refill(
-                        context, shortage, read(work / 'content_plan.json'),
-                        lambda text, schema: ai_json(run_id, stage, 'stock_search', context, text, schema), probe)
+                    try:
+                        added = stock_search.refill(
+                            context, shortage, read(work / 'content_plan.json'),
+                            lambda text, schema: ai_json(run_id, stage, 'stock_search', context, text, schema), probe)
+                    except RuntimeError as failed:
+                        if 'vượt trần' not in str(failed):
+                            raise
+                        continue  # this search ran over its tool budget; the next round starts fresh
                     added_total += added
                     if not added:
                         raise ValueError(f'{exc}; đã tìm Pexels nhưng không tải được clip mới') from exc
@@ -474,25 +489,17 @@ def run_stage(run_id, stage):
                        + (f"; đã tải thêm {added_total} clip Pexels" if added_total else ''))
         elif stage == 'produce':
             packaging.template(context)
-            if not (work / 'episode_brief.json').is_file():
-                episode_brief.build(context)
-            ready = all((work / n).is_file() for n in ('metadata.json', 'upload_metadata.txt'))
-            if not (ready and saved_answer(work, 'package')):
-                update_stage(run_id, stage, message='Phân tích mẫu thumbnail nguồn')
-                thumbnail_pattern.ensure(context)
-                answer = ai_json(run_id, stage, 'package', context, packaging.prompt(context), packaging.PACKAGE_SCHEMA)
-                packaging.apply(context, answer)
             run_media(run_id, stage, context, 'render', log)
-            message = 'Đóng gói xong và render hoàn tất: ' + read(work / 'metadata.json')['title']
+            message = 'Render hoàn tất'
         elif stage == 'qc':
-            update_stage(run_id, stage, message='QC bằng code: cắt đoạn, câu cuối, phụ đề, license, metadata, prompt thumbnail')
+            update_stage(run_id, stage, message='QC bằng code: cắt đoạn, câu cuối, phụ đề, license, cảnh nền')
             code_report, blocking = qc_checks.run(context)
             if blocking:
                 raise ValueError('QC bằng code chưa đạt: ' + '; '.join(blocking[:8]))
             result = qc_checks.code_only(context, code_report)
             if not result['passed']:
                 raise ValueError('QC chưa đạt: ' + '; '.join(result['issues'][:8]))
-            message = 'QC bằng code đạt 9/9 mục'
+            message = f'QC bằng code đạt {len(QC_KEYS)}/{len(QC_KEYS)} mục'
         stage_files(context, stage)
         delivery = None
         if stage == 'qc':

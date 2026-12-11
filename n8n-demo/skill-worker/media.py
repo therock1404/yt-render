@@ -190,6 +190,67 @@ def cleanup_qc_frames(context):
         return 'retained: ' + str(exc)
 
 
+RENDER_OPTIONS = Path(__file__).resolve().parent / 'render_options.json'
+
+
+def render_options():
+    """Optional speed switches, all off unless render_options.json turns them on."""
+    try:
+        value = read(RENDER_OPTIONS)
+        return {'quick_sync': value.get('quick_sync') is True,
+                'background_parallel': max(1, min(4, int(value.get('background_parallel', 1)))),
+                'prepared_clips': value.get('prepared_clips') is True}
+    except (OSError, ValueError, TypeError, AttributeError):
+        return {'quick_sync': False, 'background_parallel': 1, 'prepared_clips': False}
+
+
+def quick_sync_args(final=False, use_gpu=None, uhd=False, quality=None):
+    # The final pass retimes frames with setpts, which drops the frame rate Quick Sync insists on.
+    rate = ['-r', '30'] if final else []
+    return ['-c:v', 'h264_qsv', '-preset', 'faster', '-global_quality', '23' if final else '20', '-pix_fmt', 'nv12', *rate]
+
+
+def quick_sync_available():
+    result = subprocess.run([str(TOOL / 'ffmpeg.exe'), '-nostdin', '-v', 'error', '-f', 'lavfi', '-i',
+                             'color=black:s=1920x1080:d=0.2', *quick_sync_args(), '-f', 'null', '-'],
+                            capture_output=True, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+    return result.returncode == 0
+
+
+def use_prepared_clips(mixer, folder):
+    """Join the background from prepared clips; any failure builds it segment by segment as before."""
+    import prepared_background
+    segmented = mixer.VideoMixer._build_random_background
+
+    def build(engine, *args):
+        try:
+            return prepared_background.build(mixer, engine, folder, *args)
+        except Exception as exc:
+            print(f'Prepared background failed, building segment by segment: {exc}', flush=True)
+            return segmented(engine, *args)
+
+    mixer.VideoMixer._build_random_background = build
+
+
+def mix_with_options(mixer, mix, prepared_folder=None):
+    """Run mix() with the chosen encoder; a failed Quick Sync render is redone on the CPU encoder."""
+    options = render_options()
+    mixer.BG_PARALLEL = options['background_parallel']
+    if options['prepared_clips'] and prepared_folder:
+        use_prepared_clips(mixer, prepared_folder)
+    cpu_args = mixer.video_encode_args
+    if options['quick_sync'] and not mixer.nvenc_available() and quick_sync_available():  # an NVIDIA card keeps NVENC
+        mixer.video_encode_args = quick_sync_args
+        print('Encoder: Intel Quick Sync', flush=True)
+        try:
+            if mix():
+                return True
+        finally:
+            mixer.video_encode_args = cpu_args
+        print('Quick Sync render failed; rendering again with the CPU encoder', flush=True)
+    return mix()
+
+
 def render(context):
     os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
     from PySide6.QtWidgets import QApplication
@@ -289,13 +350,19 @@ def render(context):
     mixer.CACHE_VERSION = int(hashlib.sha256((work / 'scene_plan.json').read_bytes()).hexdigest()[:7], 16)
     mixer.BG_HISTORY_FILE = render_dir / 'background-history.json'
     from channel_stock import root_for
+    from footage_coverage import linked
+    # Outside the stock folder, which the mixer and the catalog scan for masters.
+    prepared = root_for(context).parent / 'stock_1080p'
+    if prepared.exists() and linked(prepared):
+        raise ValueError('Prepared stock cannot be a link or junction')
     background_root = root_for(context) if any(name.startswith('library://') for scene in scenes for name in scene['files']) else Path(context['footage'])
     engine = mixer.VideoMixer(str(background_root), str(render_dir / 'temp'),
         logger=lambda line: print(line, flush=True),
         progress_cb=lambda pct, message: render_progress(work, pct, message),
         bg_random_segments=True, output_4k=False, export_quality='standard')
-    if not engine.mix_video(str(clean_audio), str(output), str(work / 'final_timings.json'),
-                            str(template_path), cache_dir=str(render_dir / 'cache')):
+    if not mix_with_options(mixer, lambda: engine.mix_video(
+            str(clean_audio), str(output), str(work / 'final_timings.json'),
+            str(template_path), cache_dir=str(render_dir / 'cache')), prepared):
         raise RuntimeError('VRS render failed; inspect render log and job-local cache')
     actual = Path(engine.last_output_path or output)
     if actual != output:
@@ -312,10 +379,22 @@ def render(context):
           'audio_codec': audio['codec_name'], 'frames': frames, 'render_fingerprint': fingerprint})
 
 
+def limit_cpu():
+    """Hard CPU cap for this stage and its ffmpeg children, as the desktop tool does (long full load
+    has shut this PC down). The percentage is config.json cpu_limit_percent of the studio, default 40."""
+    from core.cpu_limit import apply_cpu_limit, DEFAULT_CPU_LIMIT_PERCENT
+    try:
+        percent = int(read(TOOL / 'config.json').get('cpu_limit_percent', DEFAULT_CPU_LIMIT_PERCENT))
+    except Exception:
+        percent = DEFAULT_CPU_LIMIT_PERCENT
+    return apply_cpu_limit(percent)
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('operation', choices=['transcribe', 'render'])
     parser.add_argument('context', type=Path)
     args = parser.parse_args()
+    print(limit_cpu()[1], flush=True)  # before any ffmpeg child exists
     context = read(args.context)
     (transcribe if args.operation == 'transcribe' else render)(context)

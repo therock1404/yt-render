@@ -1,8 +1,8 @@
 # Packaging: title, description, chapters, thumbnail prompt
 
 Goal: the re-told story gets clicked (CTR), found (SEO) and watched to the end (retention), without inventing
-facts. The worker runs this as one short AI answer (`packaging.py prompt`) followed by code; follow the same
-rules when packaging by hand. The workflow does not render a thumbnail.
+facts. These rules are for packaging by hand: the automated workflow no longer writes titles, descriptions or
+thumbnail prompts.
 
 ## Titles
 

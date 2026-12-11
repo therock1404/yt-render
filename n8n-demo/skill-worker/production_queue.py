@@ -101,17 +101,15 @@ class ProductionQueue:
                     delivery = qc.get('delivery') or {}
                     files = delivery.get('files', [])
                     evidence = Path(delivery.get('qc', ''))
-                    if qc.get('status') != 'succeeded' or delivery.get('delivered') is not True or len(files) not in (2, 3):
+                    if qc.get('status') != 'succeeded' or delivery.get('delivered') is not True or len(files) not in (1, 2, 3):
                         continue
                     if not all(Path(p).is_file() and Path(p).stat().st_size for p in files) or not evidence.is_file():
                         continue
                     report = json.loads(evidence.read_text(encoding='utf-8-sig'))
                     required = {'story_preserved','intro_outro_removed','last_spoken_line','subtitle_timing',
-                                'footage_rights','visual_relevance','metadata_accuracy','brand'}
+                                'footage_rights','visual_relevance'}
                     checks = report.get('checks', {})
-                    # Thumbnail check: rendered image (older runs) or Gemini prompt (current workflow).
-                    thumb_ok = checks.get('thumbnail_prompt') is True or checks.get('thumbnail_vietnamese_text') is True
-                    if report.get('passed') is not True or report.get('issues') or not thumb_ok or not all(checks.get(k) is True for k in required):
+                    if report.get('passed') is not True or report.get('issues') or not all(checks.get(k) is True for k in required):
                         continue
                     job['recovery'] = {'prior_error': job.get('error'), 'prior_orchestrator_error': job.get('orchestrator_error'),
                                        'verified_at': time.time(), 'qc_report': str(evidence),

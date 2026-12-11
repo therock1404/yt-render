@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 QC_CHECKS = ('story_preserved', 'intro_outro_removed', 'last_spoken_line', 'subtitle_timing',
-             'visual_relevance', 'footage_rights', 'thumbnail_prompt', 'metadata_accuracy', 'brand')
+             'visual_relevance', 'footage_rights')
 
 
 def optional_json(path):
@@ -64,11 +64,10 @@ def summarize(run, stage, state):
         if isinstance(render_percent, (float, int)):
             render_percent = max(0, min(100, round(render_percent, 1)))
         video_ready = (work / 'final_candidate.mp4').is_file() and optional_json(work / 'technical_qc.json').get('passed') is True
-        result.update(phase='metadata' if video_ready else 'rendering',
+        result.update(phase='rendered' if video_ready else 'rendering',
                       percent=100 if video_ready else render_percent, percent_scope='video_render',
-                      message='Video dựng xong; đang hoàn tất metadata và prompt thumbnail' if video_ready else str(progress.get('message', 'Đang chuẩn bị hoặc render video')),
-                      video_ready=video_ready, thumbnail_prompt_ready=bool(optional_json(work / 'metadata.json').get('thumbnail_prompt')),
-                      metadata_ready=(work / 'metadata.json').is_file() and (work / 'upload_metadata.txt').is_file())
+                      message='Video dựng xong' if video_ready else str(progress.get('message', 'Đang chuẩn bị hoặc render video')),
+                      video_ready=video_ready)
     elif stage == 'qc':
         qc = optional_json(work / 'editorial_qc.json')
         passed = sum(qc.get('checks', {}).get(k) is True for k in QC_CHECKS)

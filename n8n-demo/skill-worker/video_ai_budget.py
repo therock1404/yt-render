@@ -12,7 +12,7 @@ POLICIES = {
     'analyze': {'thinking': 'low', 'ai_seconds': 300, 'tool_calls': 2},
     'package': {'thinking': 'low', 'ai_seconds': 240, 'tool_calls': 2},
     # Pexels page discovery with web search when the channel stock runs short.
-    'stock_search': {'thinking': 'low', 'ai_seconds': 600, 'tool_calls': 40},
+    'stock_search': {'thinking': 'low', 'ai_seconds': 600, 'tool_calls': 90},
     # Legacy agentic stages, kept for resuming older runs.
     'footage': {'thinking': 'low', 'ai_seconds': 480, 'tool_calls': 44},
     'produce': {'thinking': 'low', 'ai_seconds': 300, 'tool_calls': 12},

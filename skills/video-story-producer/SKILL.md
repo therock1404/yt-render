@@ -16,8 +16,8 @@ Only two steps need AI; everything else is code in `n8n-demo/skill-worker`:
 |---|---|---|
 | analyze | AI, one tool-free answer | From `episode_brief.json` (head/tail cues, beat excerpts, stock tags): story start/end **cue indexes**, synopsis, beat summaries + visual keywords. Code (`episode_brief.py`) writes `content_plan.json`. |
 | footage | code | `footage_select.py` ranks the channel stock library by tag match and adds clips until the render scheduler succeeds. Reports missing themes only if the library is truly short. |
-| produce | AI, one tool-free answer + code | `packaging.py`: CTR/SEO titles, description with chapters, tags, pinned comment and a copy-paste Gemini-web thumbnail prompt that follows the source thumbnail's template (analysed by `thumbnail_pattern.py`; the source thumbnail is delivered as `<prefix>_VideoNN_source_thumbnail.jpg`) (see [references/packaging.md](references/packaging.md)); then the deterministic render. The workflow renders no thumbnail. |
-| qc | code | `qc_checks.py`: cuts, last line, subtitles, licences, metadata, thumbnail prompt present, brand. No AI review. |
+| produce | code | Renders the video. The automated workflow writes no title, description or thumbnail prompt. |
+| qc | code | `qc_checks.py`: cuts, last line, subtitles, licences, matching footage. No AI review. |
 
 Do not re-read the whole transcript, the skill or other folders inside an AI step: the brief already holds
 what the step needs. Use the full workflow below for new channels, first episodes or unusual sources.

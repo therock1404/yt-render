@@ -58,30 +58,29 @@ uses the Pro usage limits, no API key. Not signed in = skipped.
    Gemini (Claude as backup) with web search for up to 30 official Pexels video pages on the missing themes;
    channel_stock.download_requests downloads them (no API key), records creator/license and tags, then
    selection retries. After 2 refill rounds without enough footage it stops and lists the missing themes.
-3. produce: code builds template.json from the channel's latest template. One tool-free AI answer
-   (package-schema.json) writes a primary keyword, 6 titles (2 curiosity / 2 drama / 2 emotion), a
-   search hook + description body with an open ending, chapter labels (code adds timestamps), hashtags
-   (channel hashtag first), tags, a pinned comment, thumbnail text + scene and a one-line disclosure
-   (references/packaging.md in the skill). packaging.py writes metadata.json and upload_metadata.txt,
-   which ends with a copy-paste Gemini-web thumbnail prompt that follows the SOURCE thumbnail's template
-   (thumbnail_pattern.py analyses it once per episode; the source thumbnail is downloaded at stage 0 and
-   delivered as <prefix>_VideoNN_source_thumbnail.jpg next to upload_metadata.txt - attach it to Gemini).
-   NO thumbnail is rendered by the workflow: paste the prompt into gemini.google.com, attach the source
-   thumbnail, check the Vietnamese text, upload the image yourself. Then the VRS render.
+3. produce: code builds template.json from the channel's latest template, then the VRS render. No AI call:
+   the workflow writes no title, description, tags or thumbnail prompt and renders no thumbnail. The source
+   video's title and description are delivered as <prefix>_VideoNN_source_info.txt, its thumbnail as
+   <prefix>_VideoNN_source_thumbnail.jpg.
 4. qc: code only (qc_checks.run + code_only): cuts, outro leakage, last story line, subtitles, licences,
-   metadata, thumbnail prompt present, channel hashtag, tag-matched footage. editorial_qc.json feeds
-   the finalizer. No AI review.
+   tag-matched footage. editorial_qc.json feeds the finalizer. No AI review.
+Optional speed switches: skill-worker/render_options.json, for example
+   {"quick_sync": true, "background_parallel": 1, "prepared_clips": true}. Without the file all are off.
+   prepared_clips: each stock clip is converted once to 1080p30 into
+   List_channel/kênh N/assets/reusable_backgrounds/stock_1080p and the background is joined without re-encoding
+   (no zoom, pan or colour variation). The folder is a cache: it can be deleted, clips are converted again on use.
+   If this fails, the render builds the background segment by segment as before.
 
-Budgets: <stage>-budget.json (analyze-budget.json, package-budget.json). A provider that is missing,
+Budgets: <stage>-budget.json (for example analyze-budget.json). A provider that is missing,
 unauthenticated or over quota does not consume an attempt.
 Stock masters stay in List_channel/kênh N/assets/reusable_backgrounds/stock (stock_catalog.json,
 SOURCES.md, provenance); scenes reference library://<file>, nothing is copied into the episode.
 
 ARTIFACTS
 working/automation/<run_id> contains context, full transcript, content_plan, scene_plan,
-stage logs, candidate media, metadata, technical_qc and editorial_qc reports.
+stage logs, candidate media, technical_qc and editorial_qc reports.
 After all QC checks pass, the deterministic finalizer copies only the final MP4,
-the source thumbnail jpg and upload_metadata.txt (with the thumbnail prompt) directly into the episode root (projects/VideoNN);
+the source thumbnail jpg and source info text directly into the episode root (projects/VideoNN);
 no deliverables folder is created. After delivery the worker preserves episode inputs, footage and working because AGENTS.md
 requires keeping editable sources, scripts, configuration and provenance. Only an empty
 legacy deliverables folder is removed; upload files are placed directly in the episode root.

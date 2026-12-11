@@ -58,6 +58,7 @@ _tai_len/
 *.wav
 *.mp3
 /n8n-demo/skill-worker/state/
+/n8n-demo/skill-worker/render_options.json
 /n8n-demo/skill-worker/budget-grants/
 /n8n-demo/skill-worker/channel-*/
 /n8n-demo/skill-worker/verification*

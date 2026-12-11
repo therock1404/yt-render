@@ -94,7 +94,7 @@ class CodeChecks(unittest.TestCase):
             merged = qc.merge({'work': str(work)}, code)
             self.assertTrue(merged['passed'])
             self.assertEqual(set(merged['checks']), set(qc.CODE_KEYS + qc.AI_KEYS))
-            ai['checks']['brand'] = False
+            ai['checks']['visual_relevance'] = False
             (work / 'editorial_qc.json').write_text(json.dumps(ai), encoding='utf-8')
             self.assertFalse(qc.merge({'work': str(work)}, code)['passed'])
 

@@ -118,9 +118,13 @@ def select(context, plan=None, clips=None):
         scene['match_score'] = round(sum(by_uri[u][0] for u in scene['files']) / max(1, len(scene['files'])), 2)
         report['scenes'].append({'scene': index + 1, 'clips': len(scene['files']), 'relevant': len(relevant),
                                  'keywords': scene['keywords'], 'matched': matched})
+    # The scheduler can succeed with clips that match nothing; QC rejects such a scene, so report it now.
+    report['unmatched'] = [s['scene'] for s in report['scenes'] if s['keywords'] and not s['relevant']]
     if last_error:
         report['issue'] = last_error
         report['missing_themes'] = sorted({k for s in report['scenes'] if s['relevant'] < 3 for k in s['keywords']})
+    elif report['unmatched']:
+        report['missing_themes'] = sorted({k for s in report['scenes'] if not s['relevant'] for k in s['keywords']})
     for scene in scenes:
         scene.pop('keywords', None)
     (work / 'scene_plan.json').write_text(json.dumps({'scenes': scenes, 'selected_by': 'footage_select.py (code)'},

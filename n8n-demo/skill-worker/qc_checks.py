@@ -11,7 +11,7 @@ import unicodedata
 from pathlib import Path
 
 CODE_KEYS = ('story_preserved', 'intro_outro_removed', 'last_spoken_line', 'subtitle_timing', 'footage_rights')
-AI_KEYS = ('visual_relevance', 'thumbnail_prompt', 'metadata_accuracy', 'brand')
+AI_KEYS = ('visual_relevance',)
 FRAME_POINTS = (('start', None), ('quarter', .25), ('middle', .5), ('three_quarter', .75), ('end', None))
 
 
@@ -154,20 +154,6 @@ def check_rights(context, scene_plan):
             'evidence': f'{len(used)} clip(s) used; each has creator, source URL and provenance evidence'}
 
 
-def check_metadata(metadata):
-    issues = []
-    title, description = metadata.get('title', '').strip(), metadata.get('description', '').strip()
-    if not title or len(title) > 100:
-        issues.append('title missing or over 100 characters')
-    if len(description) < 80 or _norm(description) == _norm(title):
-        issues.append('description must be a distinct synopsis of at least 80 characters')
-    if not str(metadata.get('disclosure', '')).strip():
-        issues.append('disclosure missing')
-    if not metadata.get('tags'):
-        issues.append('tags missing')
-    return issues
-
-
 def frame_packet(context, scene_plan, duration):
     from media import qc_frames
     technical_path = Path(context['work']) / 'technical_qc.json'
@@ -189,7 +175,7 @@ def run(context):
     from media import validate_ranges
     work = Path(context['work'])
     plan, scene_plan = _read(work / 'content_plan.json'), _read(work / 'scene_plan.json')
-    metadata, technical = _read(work / 'metadata.json'), _read(work / 'technical_qc.json')
+    technical = _read(work / 'technical_qc.json')
     validate_ranges(plan, context['source_duration'])
     duration = float(technical.get('duration', 0))
     final_cues, source_cues = parse_srt(work / 'final.srt'), parse_srt(work / 'source_transcript.srt')
@@ -203,14 +189,12 @@ def run(context):
     blocking = [f'{key}: {issue}' for key, value in checks.items() for issue in value['issues']]
     if technical.get('passed') is not True:
         blocking.append('technical_qc did not pass')
-    blocking += ['metadata: ' + issue for issue in check_metadata(metadata)]
     report = {'passed': not blocking, 'checks': checks, 'issues': blocking}
     (work / 'code_qc.json').write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding='utf-8')
     if not blocking:
-        packet = {'title': plan.get('title'), 'synopsis': plan.get('synopsis'), 'thumbnail_hook': plan.get('thumbnail_hook'),
+        packet = {'synopsis': plan.get('synopsis'),
                   'expected_last_story_line': plan.get('expected_last_story_line'),
-                  'metadata': {k: metadata.get(k) for k in ('title', 'description', 'disclosure', 'cta', 'hashtags', 'tags')},
-                  'thumbnail': str(work / 'thumbnail_v2.png'), 'profile': context['profile'],
+                  'profile': context['profile'],
                   'source_rights_status': context.get('rights_status', ''),
                   'frames': frame_packet(context, scene_plan, duration)}
         (work / 'qc_packet.json').write_text(json.dumps(packet, ensure_ascii=False, indent=2), encoding='utf-8')
@@ -227,9 +211,6 @@ cut ranges, removed outro, last spoken line, subtitle timing, footage licences, 
 Read {work / 'qc_packet.json'} and the channel profile it names. Look at the five frame images.
 Judge only:
 - visual_relevance: each frame plausibly illustrates its scene_summary and visual_rationale; no frame contradicts the story or shows obvious junk. Stock may illustrate work/income context without literally reenacting every action in the scene summary. Check visible lettering is not mirrored.
-- thumbnail_prompt: upload_metadata.txt contains a Gemini thumbnail prompt whose text and scene match the story hook.
-- metadata_accuracy: title/description/disclosure agree with the synopsis; nothing invented or presented as verified fact.
-- brand: thumbnail and metadata tone fit the channel profile.
 Source permission is recorded in the packet's source_rights_status from the verified episode context; use that current record for this episode.
 
 Do not edit any file except {work / 'editorial_qc.json'}. Write it as
@@ -240,42 +221,24 @@ Use at most 4 tool calls; batch image views. Return the JSON status object when 
 
 
 def code_only(context, code_report):
-    """QC without AI: the former AI keys become code checks on the code-made footage plan and packaging.
+    """QC without AI: visual relevance becomes a code check on the code-made footage plan.
 
     Writes editorial_qc.json in the shape finalize() expects and returns it.
     """
-    from episode_brief import channel_hashtag
     work = Path(context['work'])
     scenes = _read(work / 'scene_plan.json').get('scenes', [])
-    metadata = _read(work / 'metadata.json')
-    prompt_text = metadata.get('thumbnail_prompt', '')
-    upload = work / 'upload_metadata.txt'
-    in_upload = upload.is_file() and 'PROMPT THUMBNAIL' in upload.read_text(encoding='utf-8')
     unmatched = [i + 1 for i, s in enumerate(scenes) if float(s.get('match_score', 0)) <= 0]
-    tag = channel_hashtag(context.get('channel_name', ''))
+    selection = work / 'footage_selection_report.json'
+    # Pexels was already searched for these scenes: a few illustrative-only scenes do not fail a rendered episode.
+    tolerated = bool(unmatched) and selection.is_file() and _read(selection).get('search_exhausted') is True \
+        and len(unmatched) <= len(scenes) // 3
     extra = {
         'visual_relevance': {
-            'passed': bool(scenes) and not unmatched,
-            'issues': [f'scene {i} has no clip matching its visual keywords' for i in unmatched],
+            'passed': bool(scenes) and (not unmatched or tolerated),
+            'issues': [] if tolerated else [f'scene {i} has no clip matching its visual keywords' for i in unmatched],
             'evidence': f'{len(scenes)} scenes selected by tag match (footage_selection_report.json); '
-                        f'average match score {sum(float(s.get("match_score", 0)) for s in scenes) / max(1, len(scenes)):.2f}'},
-        'thumbnail_prompt': {
-            'passed': len(prompt_text) > 200 and in_upload,
-            'issues': [] if len(prompt_text) > 200 and in_upload else ['Gemini thumbnail prompt missing from upload_metadata.txt'],
-            'evidence': f"Gemini-web thumbnail prompt ({len(prompt_text)} chars) is in upload_metadata.txt, "
-                        + ('built from the source thumbnail template (source_thumbnail attached by the user); '
-                           if 'source_thumbnail' in prompt_text else
-                           'generic layout because the source thumbnail template was unavailable; ')
-                        + "the workflow renders no thumbnail"},
-        'metadata_accuracy': {
-            'passed': not check_metadata(metadata) and len(metadata.get('title_options', [])) >= 2,
-            'issues': check_metadata(metadata),
-            'evidence': f"title {len(metadata.get('title', ''))} chars, {len(metadata.get('title_options', []))} A/B options, "
-                        f"description {len(metadata.get('description', ''))} chars, written from the analyzed synopsis"},
-        'brand': {
-            'passed': bool(metadata.get('hashtags')) and metadata['hashtags'][0].casefold() == tag.casefold(),
-            'issues': [] if metadata.get('hashtags') and metadata['hashtags'][0].casefold() == tag.casefold() else [f'first hashtag must be {tag}'],
-            'evidence': f'channel hashtag {tag} first; thumbnail prompt present'},
+                        f'average match score {sum(float(s.get("match_score", 0)) for s in scenes) / max(1, len(scenes)):.2f}'
+                        + (f'; scenes {unmatched} use closest-context clips after Pexels search found no match' if tolerated else '')},
     }
     checks = {k: code_report['checks'][k]['passed'] for k in CODE_KEYS}
     evidence = {k: 'code: ' + code_report['checks'][k]['evidence'] for k in CODE_KEYS}
