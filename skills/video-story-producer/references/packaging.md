@@ -25,11 +25,9 @@ thumbnail prompts.
 
 ## Thumbnail prompt (Gemini web)
 
-- `upload_metadata.txt` ends with a copy-paste prompt for gemini.google.com that asks for the full image
+- End `upload_metadata.txt` with a copy-paste prompt for gemini.google.com that asks for the full image
   including the exact Vietnamese text (headline in capitals, subline, optional badge).
-- The prompt follows the SOURCE video's thumbnail (high-CTR template): `thumbnail_pattern.py` analyses it once per
-  episode (cached in `working/thumbnail_pattern.json`) into composition, palette, text layout and graphics; the AI only
-  supplies the scene, the text and word counts matching the template. Attach `<prefix>_VideoNN_source_thumbnail.jpg`
-  (delivered next to `upload_metadata.txt`) to Gemini together with the prompt. If analysis fails, a generic prompt is used.
+- Base the prompt on the SOURCE video's thumbnail (composition, palette, text layout and graphics) with this
+  episode's own scene and text, and attach `<prefix>_VideoNN_source_thumbnail.jpg` to Gemini with the prompt.
 - After generating: check every Vietnamese diacritic, readability at phone size, faces not covered, bottom-right
   corner free (YouTube duration label), no logos/watermarks/official seals. Regenerate if text is wrong.
