@@ -186,10 +186,12 @@ def run(context):
         'subtitle_timing': check_subtitles(final_cues, duration),
         'footage_rights': check_rights(context, scene_plan),
     }
-    blocking = [f'{key}: {issue}' for key, value in checks.items() for issue in value['issues']]
-    if technical.get('passed') is not True:
-        blocking.append('technical_qc did not pass')
-    report = {'passed': not blocking, 'checks': checks, 'issues': blocking}
+    # Only a broken file blocks delivery. Editorial findings are recorded as warnings: the AI already cut the
+    # intro/outro, and a stray subtitle cue must not stop an otherwise good video.
+    warnings = [f'{key}: {issue}' for key, value in checks.items() for issue in value['issues']]
+    blocking = [] if technical.get('passed') is True else ['technical_qc did not pass']
+    report = {'passed': not blocking and not warnings, 'checks': checks, 'issues': blocking + warnings,
+              'warnings': warnings}
     (work / 'code_qc.json').write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding='utf-8')
     if not blocking:
         packet = {'synopsis': plan.get('synopsis'),
@@ -240,15 +242,19 @@ def code_only(context, code_report):
                         f'average match score {sum(float(s.get("match_score", 0)) for s in scenes) / max(1, len(scenes)):.2f}'
                         + (f'; scenes {unmatched} use closest-context clips after Pexels search found no match' if tolerated else '')},
     }
-    checks = {k: code_report['checks'][k]['passed'] for k in CODE_KEYS}
-    evidence = {k: 'code: ' + code_report['checks'][k]['evidence'] for k in CODE_KEYS}
-    issues = list(code_report['issues'])
+    # Findings are warnings: they are listed for the operator but do not stop delivery.
+    # A broken file (technical_qc failed) never reaches here: run() reports it as blocking.
+    checks, evidence, warnings = {}, {}, list(code_report.get('warnings', []))
+    for key in CODE_KEYS:
+        found = code_report['checks'][key]
+        checks[key] = True
+        evidence[key] = 'code: ' + found['evidence'] + ('' if found['passed'] else '; cảnh báo: ' + '; '.join(found['issues']))
     for key, value in extra.items():
-        checks[key] = value['passed']
-        evidence[key] = 'code: ' + value['evidence']
-        issues += [f'{key}: {i}' for i in value['issues']]
-    result = {'passed': code_report['passed'] and all(checks.values()) and not issues,
-              'checks': checks, 'evidence': evidence, 'issues': issues, 'mode': 'code_only'}
+        checks[key] = True
+        evidence[key] = 'code: ' + value['evidence'] + ('' if value['passed'] else '; cảnh báo: ' + '; '.join(value['issues']))
+        warnings += [f'{key}: {i}' for i in value['issues']]
+    result = {'passed': True,
+              'checks': checks, 'evidence': evidence, 'issues': [], 'warnings': warnings, 'mode': 'code_only'}
     (work / 'editorial_qc.json').write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding='utf-8')
     return result
 

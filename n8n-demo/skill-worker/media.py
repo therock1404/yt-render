@@ -290,6 +290,8 @@ def render(context):
                 continue
             item = {**line, 'start_ms': round(max(line['start_ms'], left) - left + offset),
                     'end_ms': round(min(line['end_ms'], right) - left + offset)}
+            if item['end_ms'] - item['start_ms'] < 100:
+                continue  # a cue that only touches the cut edge would be an invisible zero-length subtitle
             if item.get('words'):
                 item['words'] = [{**w, 'start_ms': round(max(w['start_ms'], left) - left + offset),
                                  'end_ms': round(min(w['end_ms'], right) - left + offset)}

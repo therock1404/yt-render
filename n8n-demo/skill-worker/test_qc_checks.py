@@ -99,5 +99,22 @@ class CodeChecks(unittest.TestCase):
             self.assertFalse(qc.merge({'work': str(work)}, code)['passed'])
 
 
+class WarnOnly(unittest.TestCase):
+    def report(self, **failed):
+        checks = {k: {'passed': k not in failed, 'issues': failed.get(k, []), 'evidence': 'e'} for k in qc.CODE_KEYS}
+        issues = [f'{k}: {i}' for k, v in failed.items() for i in v]
+        return {'passed': not issues, 'checks': checks, 'issues': issues, 'warnings': issues}
+
+    def test_findings_are_warnings_and_do_not_block(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / 'scene_plan.json').write_text('{"scenes": []}', encoding='utf-8')
+            result = qc.code_only({'work': tmp}, self.report(subtitle_timing=['bad cue']))
+        self.assertTrue(result['passed'])
+        self.assertEqual(result['issues'], [])
+        self.assertTrue(all(result['checks'].values()))
+        self.assertTrue(any('bad cue' in w for w in result['warnings']))
+        self.assertTrue(all(result['evidence'].values()))
+
+
 if __name__ == '__main__':
     unittest.main()

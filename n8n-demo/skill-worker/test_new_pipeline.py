@@ -149,7 +149,7 @@ class Stages(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             with patch.object(server, 'get_run', return_value={'work': tmp}), patch.object(server, 'update_stage') as update, \
                  patch.object(server.qc_checks, 'run', return_value=(report, [])), \
-                 patch.object(server.qc_checks, 'code_only', return_value={'passed': True, 'issues': []}), \
+                 patch.object(server.qc_checks, 'code_only', return_value={'passed': True, 'issues': [], 'warnings': ['x: y']}), \
                  patch.object(server, 'stage_files'), patch.object(server, 'finalize', return_value={'delivered': True}), \
                  patch.object(server, 'run_bounded') as ai:
                 server.run_stage('fixture', 'qc')

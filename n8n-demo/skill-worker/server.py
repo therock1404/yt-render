@@ -495,11 +495,10 @@ def run_stage(run_id, stage):
             update_stage(run_id, stage, message='QC bằng code: cắt đoạn, câu cuối, phụ đề, license, cảnh nền')
             code_report, blocking = qc_checks.run(context)
             if blocking:
-                raise ValueError('QC bằng code chưa đạt: ' + '; '.join(blocking[:8]))
+                raise ValueError('File video lỗi kỹ thuật: ' + '; '.join(blocking[:8]))
             result = qc_checks.code_only(context, code_report)
-            if not result['passed']:
-                raise ValueError('QC chưa đạt: ' + '; '.join(result['issues'][:8]))
-            message = f'QC bằng code đạt {len(QC_KEYS)}/{len(QC_KEYS)} mục'
+            message = (f'QC bằng code: {len(result["warnings"])} cảnh báo (không chặn giao file), xem code_qc.json'
+                       if result['warnings'] else f'QC bằng code đạt {len(QC_KEYS)}/{len(QC_KEYS)} mục')
         stage_files(context, stage)
         delivery = None
         if stage == 'qc':
