@@ -53,7 +53,7 @@ def capacity(files, durations):
 
 def select(context, plan=None, clips=None):
     """Write scene_plan.json and footage_selection_report.json; return the report."""
-    from footage_coverage import make_segments
+    from footage_coverage import make_segments, _make_segments_greedy
     work = Path(context['work'])
     plan = plan or json.loads((work / 'content_plan.json').read_text(encoding='utf-8-sig'))
     clips = clips if clips is not None else library(context)
@@ -91,23 +91,32 @@ def select(context, plan=None, clips=None):
         scenes.append({'start': float(beat['start']), 'end': float(beat['end']), 'summary': beat.get('summary', ''),
                        'keywords': beat.get('stock_keywords', []), 'files': files})
     total = float(beats[-1]['end'])
+
+    def attempt(schedule):
+        padded = [dict(s) for s in scenes]
+        padded[-1]['end'] = total + 2
+        try:
+            schedule(padded, durations, total + 2, random.Random(13))
+        except ValueError as exc:
+            return str(exc)
+        return None
+
+    # One plain pass per round: while clips can still be added, the 64 alternative schedules that
+    # make_segments tries after a failure cost minutes and are not needed.
     rounds, last_error = 0, None
     while rounds < MAX_ROUNDS:
         rounds += 1
-        try:
-            padded = [dict(s) for s in scenes]
-            padded[-1]['end'] = total + 2
-            make_segments(padded, durations, total + 2, random.Random(13))
-            last_error = None
+        last_error = attempt(_make_segments_greedy)
+        if not last_error:
             break
-        except ValueError as exc:
-            last_error = str(exc)
-            match = re.search(r'Scene (\d+)', last_error)
-            index = int(match.group(1)) - 1 if match else 0
-            pool = [uri for _, _, uri, _ in ranked[index] if uri not in scenes[index]['files']]
-            if not pool:
-                break
-            scenes[index]['files'].extend(pool[:3])
+        match = re.search(r'Scene (\d+)', last_error)
+        index = int(match.group(1)) - 1 if match else 0
+        pool = [uri for _, _, uri, _ in ranked[index] if uri not in scenes[index]['files']]
+        if not pool:
+            break
+        scenes[index]['files'].extend(pool[:3])
+    if last_error:
+        last_error = attempt(make_segments)
     report = {'rounds': rounds, 'library_clips': len(clips), 'feasible': last_error is None, 'scenes': []}
     for index, scene in enumerate(scenes):
         by_uri = {uri: (own, matched) for own, _, uri, matched in ranked[index]}
