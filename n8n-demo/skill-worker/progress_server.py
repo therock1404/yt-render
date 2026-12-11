@@ -40,6 +40,22 @@ def reserved_sources(execution=None):
         return reserved
 
 
+def worker_status(run_id, stage):
+    """Stage status from the worker. A worker that is only slow is answered from the run's state file, so n8n
+    keeps waiting instead of failing a video whose stage is still working. A worker that is down still errors."""
+    try:
+        with urllib.request.urlopen(f'http://127.0.0.1:9281/runs/{run_id}/stages/{stage}', timeout=10) as response:
+            return json.load(response)
+    except urllib.error.HTTPError:
+        raise
+    except OSError as exc:
+        if not isinstance(getattr(exc, 'reason', exc), TimeoutError):
+            raise
+        value = load_run(run_id)['stages'].get(stage, {'status': 'not_started'})
+        return {'run_id': run_id, 'stage': stage, **value,
+                'terminal': value['status'] in ('succeeded', 'failed', 'interrupted')}
+
+
 class Handler(BaseHTTPRequestHandler):
     def reply(self, code, value):
         payload = json.dumps(value, ensure_ascii=False).encode('utf-8')
@@ -82,8 +98,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(404, {'error': 'Unknown progress route'})
         run_id, stage = match.groups()
         try:
-            with urllib.request.urlopen('http://127.0.0.1:9281' + self.path, timeout=10) as response:
-                status = json.load(response)
+            status = worker_status(run_id, stage)
             try:
                 run = json.loads((ROOT / 'state' / f'{run_id}.json').read_text(encoding='utf-8-sig'))
                 status['progress'] = summarize(run, stage, run.get('stages', {}).get(stage, {}))
