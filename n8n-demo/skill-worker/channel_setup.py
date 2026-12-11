@@ -19,7 +19,7 @@ from media import process_alive
 ROOT = Path(__file__).resolve().parent
 BASE = ROOT.parents[1]
 CHANNELS = BASE / 'List_channel'
-SKILL = Path.home() / '.codex/skills/video-story-producer'
+SKILL = BASE / 'skills/video-story-producer'
 PYTHON = BASE / 'tools/VideoRemakerStudio/python/python.exe'
 YTDLP = BASE / 'tools/yt-dlp-meta-venv/Scripts/yt-dlp.exe'
 HIDDEN = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
