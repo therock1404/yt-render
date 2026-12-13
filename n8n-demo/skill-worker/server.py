@@ -20,6 +20,7 @@ from pathlib import Path
 from media import BASE, TOOL, probe, read, write, validate_ranges, process_alive
 import channel_registry
 import qc_checks
+import episode_zip
 import ai_providers
 import history_store
 import episode_brief
@@ -92,7 +93,7 @@ def intake(data):
     manifest_path = project / 'working/project_manifest.json'
     manifest = read(manifest_path) if manifest_path.is_file() else {}
     # After delivery the episode root holds the final files and working/ (with its manifest) is removed.
-    root_delivered = any(project.glob('*_Video*.mp4'))
+    root_delivered = any(project.glob('*_Video*.mp4')) or any(project.glob('*_Video*.zip'))
     legacy_delivered = manifest.get('status') == 'rendered_and_qc_passed' and any((project / 'deliverables').glob('*.mp4'))
     if root_delivered or legacy_delivered:
         raise ValueError('Episode is already delivered; choose a new episode folder')
@@ -505,6 +506,15 @@ def run_stage(run_id, stage):
             # Different videos can finish together; serialize shared history/archive writes.
             with FINALIZE_LOCK:
                 delivery = finalize(context)
+            try:
+                if episode_zip.requested(run_id):
+                    update_stage(run_id, stage, message='Đang nén zip và dọn thư mục tập')
+                    target = episode_zip.pack(context['project'], delivery['files'])
+                    delivery['files'] = [str(target)]
+                    message += f'; đã đóng gói {target.name}'
+            except (OSError, ValueError, StopIteration) as exc:
+                delivery['zip_error'] = str(exc)  # the video is already delivered; never fail it for packaging
+                message += f'; không nén được zip: {exc}'
         update_stage(run_id, stage, status='succeeded', message=message, delivery=delivery)
     except Exception as exc:
         update_stage(run_id, stage, status='failed', error=str(exc), message='Stopped; inspect stage log')

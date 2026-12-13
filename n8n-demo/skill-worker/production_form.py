@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 
 import channel_registry
+import episode_zip
 import source_fetch
 
 BASE = Path(__file__).resolve().parents[2]
@@ -34,7 +35,9 @@ def channels():
                        'fieldOptions': {'values': [{'option': n} for n in ('Gemini', 'Claude CLI', 'Codex CLI')]}, 'requiredField': False},
                       {'fieldLabel': 'Số video xử lý đồng thời', 'fieldName': 'max_parallel',
                        'fieldType': 'dropdown', 'fieldOptions': {'values': [{'option': str(n)} for n in range(1, 5)]},
-                       'defaultValue': '1', 'requiredField': True}]}
+                       'defaultValue': '1', 'requiredField': True},
+                      {'fieldLabel': 'Đóng gói file', 'fieldName': 'zip_output', 'fieldType': 'checkbox',
+                       'fieldOptions': {'values': [{'option': episode_zip.OPTION}]}, 'requiredField': False}]}
 
 
 def plan_batch(keys, count, reserved=()):
