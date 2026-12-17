@@ -20,7 +20,9 @@ Lệnh khởi động các worker Python cục bộ và điều phối tối đa
 
 ## Kết nối Drive trên máy mới
 
-Repo chứa bản mã AES-256-GCM `setup/drive-client.json.enc`. Chuyển riêng file `%LOCALAPPDATA%\yt-render\drive-client.key` từ máy gốc sang cùng đường dẫn trên máy mới, hoặc dán nội dung khóa khi chương trình hỏi lần đầu. Không gửi khóa qua Git. Giữ một bản trong trình quản lý mật khẩu.
+Để mở `setup/drive-client.json.enc`, setup đọc `drive-client.key` cạnh `produce.cmd` trước. Nếu file thiếu, trống hoặc bắt đầu bằng `#`, setup tìm `%LOCALAPPDATA%\yt-render\drive-client.key` rồi mới yêu cầu nhập khóa. Khóa là một dòng Base64 gồm 44 ký tự. Khi đã có JSON cục bộ, setup dùng thẳng JSON đó.
+
+Ai có cả khóa và bản mã đều đọc được JSON OAuth. Với tài khoản riêng, đặt `drive-client.json` ở gốc repo trên máy và giữ file này ngoài Git. Không đưa token đăng nhập Google vào repo.
 
 Chạy `.\produce.cmd` và nhập URL Drive. Setup cài thư viện Python `cryptography` nếu cần, giải mã vào `%LOCALAPPDATA%\yt-render\drive-client.json` rồi mở trình duyệt để bạn đăng nhập Google. Mỗi máy cần cấp quyền riêng. Nếu chỉ muốn lưu ZIP tại máy, để trống URL.
 

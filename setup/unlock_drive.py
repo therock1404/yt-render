@@ -20,9 +20,16 @@ def unlock():
     blob = Path(__file__).with_name('drive-client.json.enc').read_bytes()
     if not blob.startswith(HEADER) or len(blob) <= len(HEADER) + 28:
         raise SystemExit('Invalid encrypted Drive client file.')
-    key_file = folder / 'drive-client.key'
-    encoded = (key_file.read_text(encoding='utf-8-sig') if key_file.is_file()
-               else getpass.getpass('Paste the private key from drive-client.key (hidden): '))
+    repo_key = Path(__file__).resolve().parents[1] / 'drive-client.key'
+    encoded = ''
+    for key_file in (repo_key, folder / 'drive-client.key'):
+        if key_file.is_file():
+            encoded = key_file.read_text(encoding='utf-8-sig').strip()
+            if encoded and not encoded.startswith('#'):
+                break
+            encoded = ''
+    if not encoded:
+        encoded = getpass.getpass('Paste the private key from drive-client.key (hidden): ')
     try:
         key = base64.b64decode(encoded.strip(), validate=True)
         if len(key) != 32:

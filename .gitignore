@@ -16,6 +16,7 @@
 !/List_channel/
 drive-client.json
 drive-client.key
+!/drive-client.key
 drive-*.conf
 
 # Chi lay tai lieu tieu chuan, khong lay noi dung kenh
