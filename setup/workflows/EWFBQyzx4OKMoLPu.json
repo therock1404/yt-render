@@ -6,7 +6,7 @@
     {
       "parameters": {
         "formTitle": "Sản xuất video YouTube",
-        "formDescription": "Tạo hoặc dùng lại kênh 1 đến N. Mỗi video dùng một nguồn riêng từ cùng kênh YouTube. Tối đa 5 video đồng thời. Khi có URL Drive, ZIP local được xóa sau khi xác minh bản tải lên.",
+        "formDescription": "Tạo hoặc dùng lại kênh 1 đến N. Ưu tiên video nhiều lượt xem, không lặp nguồn trong cùng kênh. Tối đa 5 video đồng thời. Khi có URL Drive, ZIP local được xóa sau khi xác minh bản tải lên.",
         "formFields": {
           "values": [
             {
@@ -27,7 +27,7 @@
               "fieldLabel": "Số video thành phẩm mỗi kênh",
               "fieldName": "video_count",
               "fieldType": "text",
-              "defaultValue": "1",
+              "defaultValue": "20",
               "requiredField": true
             },
             {

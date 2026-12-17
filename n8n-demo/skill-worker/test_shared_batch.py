@@ -27,7 +27,7 @@ class SharedBatch(unittest.TestCase):
         patch.object(source_fetch.history_store, 'read', return_value=([], self.rows)).start()
         patch('footage_select.library', return_value=[{}]).start()
         self.catalog = patch.object(source_fetch, 'catalog', return_value=[
-            {'id': f'{i:011d}'} for i in range(252)]).start()
+            {'id': f'{i:011d}', 'view_count': 252 - i} for i in reversed(range(252))]).start()
         self.body = dict(channel_count='5', video_count='50', source_url='@test')
 
     def test_large_queue(self):
@@ -87,18 +87,21 @@ class SharedBatch(unittest.TestCase):
     def test_package_uses_codex_and_attaches_original_thumbnail(self):
         ctx = dict(shared_batch=True, work=str(self.base), source_thumbnail=str(self.base / 'original.jpg'))
         answer = dict(status='completed', title='Một ngày trở về', description='Câu chuyện gia đình.',
-                      hook_lines=['Ngày ấy', 'trở về'], palette='amber', focus_x=50, focus_y=50,
-                      photo_side='left', zoom=1)
+                      hook_lines=['Ngày ấy', 'trở về'], palette='amber', portrait_path='new.png',
+                      hashtags=['#truyện', '#giađình', '#tâmsự'], tags=[f'tag {i}' for i in range(15)])
         (self.base / 'package-response.json').write_text(json.dumps(answer), encoding='utf-8')
-        with patch.object(server, 'run_bounded') as agent, patch.object(packaging.subprocess, 'run') as render:
+        with patch.object(server, 'run_bounded') as agent, patch.object(packaging.subprocess, 'run') as render, \
+             patch.object(packaging, 'portrait', return_value=self.base / 'new.png'):
             result = server.ai_json('test', 'produce', 'package', ctx, 'test', packaging.SCHEMA)
             packaging.publish(ctx, result)
             spec = agent.call_args.args[0]
             self.assertTrue(spec['codex_only'])
             self.assertEqual(spec['image'], ctx['source_thumbnail'])
             self.assertEqual(render.call_args.args[0][-1], str(self.base / 'thumbnail.jpg'))
-            for name in ('title', 'description'):
-                self.assertEqual((self.base / (name + '.txt')).read_text(encoding='utf-8'), answer[name])
+            self.assertEqual((self.base / 'title.txt').read_text(encoding='utf-8'), answer['title'])
+            self.assertEqual((self.base / 'description.txt').read_text(encoding='utf-8'),
+                             answer['description'] + '\n\n' + ' '.join(answer['hashtags']))
+            self.assertEqual((self.base / 'tags.txt').read_text(encoding='utf-8'), ', '.join(answer['tags']))
 
     def test_drive_integrity_and_local_cleanup(self):
         folder = drive_delivery.folder_id('https://drive.google.com/drive/u/0/folders/abcdefghijkl?usp=sharing')

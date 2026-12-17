@@ -24,7 +24,7 @@ def channels():
         {'fieldLabel': 'Kênh nguồn YouTube', 'fieldName': 'source_url', 'fieldType': 'text',
          'placeholder': 'https://www.youtube.com/@tenkenh', 'requiredField': True},
         {'fieldLabel': 'Số video thành phẩm mỗi kênh', 'fieldName': 'video_count', 'fieldType': 'text',
-         'defaultValue': '1', 'requiredField': True},
+         'defaultValue': '20', 'requiredField': True},
         {'fieldLabel': 'URL thư mục Google Drive (để trống để giữ ZIP tại máy)', 'fieldName': 'drive_url',
          'fieldType': 'text', 'requiredField': False}]}
 
@@ -57,18 +57,22 @@ def shared_batch(body, reserved):
             continue
         if entry.get('live_status') in ('is_live','is_upcoming','post_live') or entry.get('availability') not in (None,'public','unlisted'):
             continue
-        catalog[vid] = entry
+        if isinstance(entry.get('view_count'), int) and entry['view_count'] >= 0:
+            catalog[vid] = entry
+    if not catalog:
+        raise ValueError('Không đọc được lượt xem của video khả dụng. Chưa xếp hàng.')
+    ranked = sorted(catalog, key=lambda vid: catalog[vid]['view_count'], reverse=True)
     picks = {}
     for slot in range(1, channels_n + 1):
         key = f'kenh-{slot}'
         picks[key] = []
-        for vid in catalog:
+        for vid in ranked:
             if (key, vid) not in used:
                 picks[key].append(vid)
                 if len(picks[key]) == count:
                     break
         if len(picks[key]) < count:
-            raise ValueError(f'{key} chỉ có {len(picks[key])}/{count} nguồn chưa dùng. Chưa xếp hàng.')
+            raise ValueError(f'{key} chỉ có {len(picks[key])}/{count} nguồn chưa dùng có lượt xem. Chưa xếp hàng.')
     jobs = []
     slots = {key: source_fetch.batch_channel(dict(channel_key=key, source_url=source)) for key in picks}
     for index in range(count):

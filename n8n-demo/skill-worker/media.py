@@ -251,21 +251,14 @@ def mix_with_options(mixer, mix, prepared_folder=None):
     return mix()
 
 
-def render(context):
-    os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
-    from PySide6.QtWidgets import QApplication
-    app = QApplication.instance() or QApplication([])
+def prepare_narration(context):
+    """Derive the MP3 and subtitle timebase from the same cut WAV used by the mixer."""
     from core.whisper_transcriber import write_srt
-    import core.video_mixer as mixer
-    # Stock can contain signs, bills and displays. Mirroring reverses their text.
-    mixer.BG_FLIP_CHANCE = 0.0
     work = Path(context['work'])
     plan = read(work / 'content_plan.json')
-    scenes = read(work / 'scene_plan.json')['scenes']
     ranges = validate_ranges(plan, context['source_duration'])
     render_dir = work / 'render'
     render_dir.mkdir(exist_ok=True)
-    os.chdir(render_dir)
     signature = hashlib.sha256(json.dumps(ranges, sort_keys=True).encode()).hexdigest()
     clean_audio = render_dir / ('story_' + signature[:12] + '.wav')
     if not clean_audio.is_file():
@@ -281,6 +274,20 @@ def render(context):
         listing.write_text(''.join("file '" + str(p).replace('\\', '/').replace("'", "'\\''") + "'\n" for p in parts), encoding='utf-8')
         call([TOOL / 'ffmpeg.exe', '-nostdin', '-v', 'error', '-f', 'concat', '-safe', '0',
               '-i', listing, '-c', 'copy', '-y', clean_audio])
+    duration = sum(part['end'] - part['start'] for part in ranges)
+    if context.get('shared_batch'):
+        mp3 = work / 'audio.mp3'
+        marker = work / 'narration.json'
+        if (marker.is_file() and read(marker).get('signature') == signature
+                and all((work / name).is_file() and (work / name).stat().st_size
+                        for name in ('audio.mp3', 'final.srt', 'final_timings.json'))):
+            return clean_audio, signature, duration
+        temp = render_dir / 'audio.partial.mp3'
+        call([TOOL / 'ffmpeg.exe', '-nostdin', '-v', 'error', '-i', clean_audio,
+              '-vn', '-c:a', 'libmp3lame', '-b:a', '192k', '-y', temp])
+        if abs(float(probe(temp)['format']['duration']) - duration) > 0.5:
+            raise ValueError('Thời lượng MP3 không khớp bản cắt')
+        temp.replace(mp3)
     source_timings = read(work / 'source_transcript.json')
     adjusted, offset = [], 0.0
     for part in ranges:
@@ -299,7 +306,38 @@ def render(context):
             adjusted.append(item)
         offset += right - left
     write(work / 'final_timings.json', adjusted)
-    write_srt(adjusted, work / 'final.srt')
+    subtitles = []
+    for cue in adjusted:
+        text = ' '.join(cue['text'].split())
+        if not text:
+            continue
+        if len(text) > 42 and ' ' in text:
+            split = min((i for i, char in enumerate(text) if char == ' '), key=lambda i: abs(2*i - len(text)))
+            text = text[:split] + '\n' + text[split+1:]
+        if subtitles:
+            subtitles[-1]['end_ms'] = min(subtitles[-1]['end_ms'], cue['start_ms'])
+            if subtitles[-1]['end_ms'] <= subtitles[-1]['start_ms']:
+                raise ValueError('Mốc thời gian phụ đề không tăng')
+        subtitles.append({**cue, 'text': text})
+    if not write_srt(subtitles, work / 'new.srt'):
+        raise ValueError('Không có phụ đề sau khi cắt')
+    (work / 'new.srt').replace(work / 'final.srt')
+    if context.get('shared_batch'):
+        write(marker, {'signature': signature, 'wav': clean_audio.name})
+    return clean_audio, signature, duration
+
+
+def render(context):
+    os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
+    from PySide6.QtWidgets import QApplication
+    app = QApplication.instance() or QApplication([])
+    import core.video_mixer as mixer
+    mixer.BG_FLIP_CHANCE = 0.0
+    work = Path(context['work'])
+    scenes = read(work / 'scene_plan.json')['scenes']
+    clean_audio, signature, total = prepare_narration(context)
+    render_dir = work / 'render'
+    os.chdir(render_dir)
     template_path = work / 'template.json'
     if not template_path.is_file():
         raise ValueError('AI must prepare an episode-local template.json before render')
@@ -322,7 +360,6 @@ def render(context):
         return
     if output.is_file():
         output.replace(render_dir / f'previous_candidate_{time.time_ns()}.mp4')
-    total = offset / 1000
     previous = 0.0
     for scene in scenes:
         if abs(float(scene['start']) - previous) > .5 or float(scene['end']) <= float(scene['start']):
@@ -394,9 +431,9 @@ def limit_cpu():
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('operation', choices=['transcribe', 'render'])
+    parser.add_argument('operation', choices=['transcribe', 'prepare', 'render'])
     parser.add_argument('context', type=Path)
     args = parser.parse_args()
     print(limit_cpu()[1], flush=True)  # before any ffmpeg child exists
     context = read(args.context)
-    (transcribe if args.operation == 'transcribe' else render)(context)
+    {'transcribe': transcribe, 'prepare': prepare_narration, 'render': render}[args.operation](context)

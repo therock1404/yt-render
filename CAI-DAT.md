@@ -8,11 +8,13 @@ Từ thư mục gốc repo, chạy một lệnh trong CMD hoặc PowerShell.
 
 Nhập số kênh và URL thư mục Google Drive. Để trống URL nếu muốn giữ ZIP tại máy. Lần đầu dùng Drive, chương trình cài rclone nếu thiếu và mở trình duyệt để kết nối tài khoản Google với tên `gdrive`. Tài khoản cần quyền ghi vào thư mục đích.
 
-Mỗi kênh nhận 100 video từ [Chuyện đêm khuya](https://www.youtube.com/@Chuyendemkhuya-g6h). Hai kênh mới có thể dùng chung 100 video nguồn để xuất 200 video. Mỗi kênh bỏ qua các ID đã render hoặc đang xếp hàng của chính mình. Nếu một kênh thiếu nguồn, chương trình báo số lượng và dừng trước khi xếp hàng. Hai hằng số `SOURCE` và `PER_CHANNEL` nằm trong `n8n-demo/skill-worker/produce_cli.py`.
+Mỗi kênh chọn 20 video có lượt xem cao nhất từ [Chuyện đêm khuya](https://www.youtube.com/@Chuyendemkhuya-g6h), bỏ qua video thiếu số lượt xem và ID đã render hoặc đang xếp hàng của chính kênh đó. Nếu một kênh thiếu nguồn, chương trình báo số lượng và dừng trước khi xếp hàng. Hai hằng số `SOURCE` và `PER_CHANNEL` nằm trong `n8n-demo/skill-worker/produce_cli.py`.
 
 Đặt các thư viện trên cùng ổ NTFS. Worker tải một lần cho các tác vụ cùng ID, tạo hard link cho cả kênh đang chờ và gỡ đường dẫn của từng kênh sau QC. Khi mọi đường dẫn đã được gỡ, kênh mới ở đợt sau có thể cần tải lại nguồn.
 
-Mỗi ZIP chứa MP4, `*_title.txt`, `*_description.txt` và `*_thumbnail.jpg` 1280 × 720 để đăng, kèm `*_source_info.txt` và `*_source_thumbnail.jpg` gốc để đối chiếu. Codex CLI nhận thông tin, ảnh nguồn và dữ liệu câu chuyện để viết nội dung và chọn bố cục, vùng ảnh, màu sắc, chữ. Worker dựng JPG theo thiết kế đó.
+Video thành phẩm trong ZIP là MP4 1080p, ví dụ `Kenh1_Video01.mp4`. ZIP có thêm MP3 192 kbps, phụ đề SRT, `*_title.txt`, `*_description.txt` kèm hashtag, `*_tags.txt`, `*_thumbnail.jpg` 3840 × 2160 và hai file gốc `*_source_info.txt`, `*_source_thumbnail.jpg`. Khi cùng dùng một nguồn trong đợt, các kênh có thể dùng lại kết quả phân tích, âm thanh và phụ đề đã xử lý.
+
+Codex CLI cần có công cụ tạo ảnh tích hợp để chỉnh biểu cảm từ ảnh gốc. Worker đặt nhân vật bên phải và chữ bên trái. Nếu thiếu công cụ hoặc không xác minh được ảnh mới, tác vụ báo lỗi trước khi đóng gói.
 
 Lệnh khởi động các worker Python cục bộ và điều phối tối đa 5 tác vụ. Giữ cửa sổ lệnh mở. Nếu bị ngắt, dùng `.\produce.cmd --resume <mã-đợt>` với mã đã in trên màn hình. Mỗi tập có một ZIP trong `List_channel/kênh N/projects/VideoNN`. Khi chọn Drive, worker chỉ xóa ZIP local sau khi kiểm tra bản trên Drive. Nếu tải lên lỗi, giữ ZIP để xử lý tiếp.
 

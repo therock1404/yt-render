@@ -8,9 +8,9 @@ from ai_providers import ProviderUnavailable, run_agent, UNAVAILABLE
 from pathlib import Path
 
 POLICIES = {
-    # analyze and package answer from data embedded in the prompt: no tools needed.
+    # Package edits the attached portrait with Codex's built-in image tool.
     'analyze': {'thinking': 'low', 'ai_seconds': 300, 'tool_calls': 2},
-    'package': {'thinking': 'low', 'ai_seconds': 240, 'tool_calls': 2},
+    'package': {'thinking': 'low', 'ai_seconds': 600, 'tool_calls': 1},
     # Pexels page discovery with web search when the channel stock runs short.
     'stock_search': {'thinking': 'low', 'ai_seconds': 600, 'tool_calls': 90},
     # Legacy agentic stages, kept for resuming older runs.
@@ -107,7 +107,9 @@ def run_bounded(spec, prompt, stage, work, log, on_start, on_provider=lambda nam
         raise RuntimeError(f"Đã đạt trần {policy['attempts']} lượt AI cho công đoạn " + stage)
     if len(prompt) > policy['prompt_chars']:
         raise RuntimeError('Prompt vượt 50.000 ký tự; cần thu gọn context')
-    if policy['tool_calls'] <= 3:
+    if stage == 'package' and spec.get('image'):
+        prompt += '\nOnly use the built-in image generation tool once. No shell, web, file tools or external APIs.\n'
+    elif policy['tool_calls'] <= 3:
         prompt += '\nAnswer directly from the data in this prompt in one reply. Do not call tools, read files or search.\n'
     else:
         prompt += '\nBudget: one focused pass and at most one repair. No subagents, dependency installs or alternate Python environments. Do not upgrade or rerun Whisper with a larger model. Use deterministic media helpers for rendering and checks. If blocked, give specific reasons; never lower quality to pass.\n'

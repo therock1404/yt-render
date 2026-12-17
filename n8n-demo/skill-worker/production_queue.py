@@ -320,6 +320,12 @@ class ProductionQueue:
                 job['status'] = 'preparing'
                 self.save()
                 payload = dict(job['request'])
+                if payload.get('shared_batch') and job.get('batch_id'):
+                    payload['batch_id'] = job['batch_id']
+                    payload['share_count'] = sum(
+                        peer.get('batch_id') == job['batch_id'] and
+                        peer['request'].get('video_id') == payload['video_id'] and peer['status'] not in self.terminal
+                        for peer in self.data['jobs'])
             try:
                 run = self.start_run(payload)
                 previous = self.load_run(run['run_id'])

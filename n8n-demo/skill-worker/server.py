@@ -7,6 +7,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import traceback
@@ -148,6 +149,7 @@ def intake(data):
     source_thumb = source_fetch.thumbnail_of(library_source or source)
     source_info = source_fetch.info_of(library_source or source)
     context = {'shared_batch': bool(data.get('shared_batch')), 'drive_folder': data.get('drive_folder', ''),
+               'batch_id': data.get('batch_id'), 'share_count': data.get('share_count', 1),
                'run_id': run_id, 'channel': slot, 'channel_key': selected['channel_key'],
                'channel_name': selected['name'], 'registry_version': selected['registry_version'],
                'channel_record': {k: v for k, v in selected.items() if k not in ('episode', 'source_file', 'revision', 'dry_run', 'confirm_start')},
@@ -275,7 +277,8 @@ def finalize(context):
             asset = work / name
             if not asset.is_file() or not asset.stat().st_size:
                 raise ValueError(f'Thiếu file xuất bản {name}')
-            outputs[asset] = project / f'{basename}_{name}'
+            dest = {'audio.mp3': f'{basename}.mp3', 'final.srt': f'{basename}.srt'}.get(name, f'{basename}_{name}')
+            outputs[asset] = project / dest
     for source, dest in outputs.items():
         dest.parent.mkdir(parents=True, exist_ok=True)
         if dest.exists() and source.suffix == '.mp4' and digest(dest) != digest(source):
@@ -412,7 +415,7 @@ def run_media(run_id, stage, context, operation, log):
 
 
 def ai_json(run_id, stage, budget, context, prompt, schema):
-    """One bounded, tool-free AI answer validated against a stage schema; returns the parsed answer."""
+    """One bounded AI answer validated against the stage schema."""
     work = Path(context['work'])
     answer_path, schema_path = work / f'{budget}-response.json', work / f'{budget}-schema.json'
     schema_path.write_text(json.dumps(schema), encoding='utf-8')
@@ -438,8 +441,60 @@ def saved_answer(work, budget):
         return None
 
 
+# Keep only temporary hard links to immutable inputs while sibling channels wait.
+NARRATIONS = {}
+NARRATION_LOCKS = [threading.Lock() for _ in range(64)]
+
+
+def analyze(context, log):
+    work, run_id = Path(context['work']), context['run_id']
+    key = (context.get('batch_id'), context['source_sha256'], bool(context.get('pilot_excerpt')))
+    with NARRATION_LOCKS[hash(key) % len(NARRATION_LOCKS)]:
+        with LOCK:
+            cache = NARRATIONS.get(key)
+        if cache:
+            folder, consumers, used = cache
+            for src in Path(folder.name).iterdir():
+                dest = work / 'render' / src.name if src.suffix == '.wav' else work / src.name
+                dest.parent.mkdir(exist_ok=True)
+                temp = dest.with_name(dest.name + '.reuse')
+                temp.hardlink_to(src)
+                temp.replace(dest)
+            episode_brief.build(context)
+            plan = episode_brief.apply_analysis(context, read(work / 'analyze-response.json'))
+            used.add(run_id)
+            with LOCK:
+                if len(used) >= consumers:
+                    NARRATIONS.pop(key, None)
+            if len(used) >= consumers:
+                folder.cleanup()
+            return plan
+        update_stage(run_id, 'analyze', message='Tạo phụ đề và phân tích nguồn')
+        run_media(run_id, 'analyze', context, 'transcribe', log)
+        brief = episode_brief.build(context)
+        answer = saved_answer(work, 'analyze') if (work / 'content_plan.json').is_file() else None
+        if not answer:
+            answer = ai_json(run_id, 'analyze', 'analyze', context, episode_brief.analyze_prompt(context, brief),
+                             episode_brief.ANALYZE_SCHEMA)
+        plan = episode_brief.apply_analysis(context, answer)
+        if context.get('shared_batch') and context.get('share_count', 1) > 1:
+            run_media(run_id, 'analyze', context, 'prepare', log)
+            folder = tempfile.TemporaryDirectory(dir=STATE, prefix='narration-')
+            wav = work / 'render' / read(work / 'narration.json')['wav']
+            names = [n for n in CARRY_OVER if n != 'content_plan.json']
+            names += ['audio.mp3', 'final.srt', 'final_timings.json', 'narration.json']
+            for src in [wav] + [work / name for name in names]:
+                if src.is_file():
+                    (Path(folder.name) / src.name).hardlink_to(src)
+            with LOCK:
+                if len(NARRATIONS) >= 5:
+                    NARRATIONS.pop(next(iter(NARRATIONS)))
+                NARRATIONS[key] = (folder, context['share_count'], {run_id})
+        return plan
+
+
 def run_stage(run_id, stage):
-    """analyze and package are short tool-free AI answers; footage, render and QC are code only."""
+    """Codex analyzes and prepares publishing assets. Rendering and QC run locally."""
     context = get_run(run_id)
     work = Path(context['work'])
     log = work / f'{stage}.log'
@@ -447,14 +502,7 @@ def run_stage(run_id, stage):
         update_stage(run_id, stage, status='running', started_at=now(), log=str(log), message='Starting')
         message = ''
         if stage == 'analyze':
-            update_stage(run_id, stage, message='Transcribing the complete source narration with local Whisper')
-            run_media(run_id, stage, context, 'transcribe', log)
-            brief = episode_brief.build(context)
-            answer = saved_answer(work, 'analyze') if (work / 'content_plan.json').is_file() else None
-            if not answer:
-                answer = ai_json(run_id, stage, 'analyze', context, episode_brief.analyze_prompt(context, brief),
-                                 episode_brief.ANALYZE_SCHEMA)
-            plan = episode_brief.apply_analysis(context, answer)
+            plan = analyze(context, log)
             message = (f"Cắt cue {plan['story_cues']['start']}-{plan['story_cues']['end']}, "
                        f"{len(plan['scene_beats'])} đoạn, giữ {sum(k['end'] - k['start'] for k in plan['keep_ranges']):.0f}s")
         elif stage == 'footage':
