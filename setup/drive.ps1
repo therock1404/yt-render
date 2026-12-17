@@ -30,6 +30,18 @@ $clientPath = Join-Path (Split-Path $PSScriptRoot -Parent) 'drive-client.json'
 if (-not (Test-Path -LiteralPath $clientPath -PathType Leaf)) {
     $clientPath = Join-Path $folder 'drive-client.json'
 }
+if (-not (Test-Path -LiteralPath $clientPath -PathType Leaf) -and
+    (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'drive-client.json.enc') -PathType Leaf)) {
+    $python = Join-Path $tools 'VideoRemakerStudio\python\python.exe'
+    if (-not (Test-Path -LiteralPath $python)) { throw 'Run setup.ps1 first to install Python.' }
+    & $python -c 'import importlib.util, sys; sys.exit(importlib.util.find_spec(sys.argv[1]) is None)' cryptography
+    if ($LASTEXITCODE) {
+        & $python -m pip install --only-binary=:all: 'cryptography>=44'
+        if ($LASTEXITCODE) { throw 'Could not install cryptography for Drive setup.' }
+    }
+    & $python -X utf8 (Join-Path $PSScriptRoot 'unlock_drive.py')
+    if ($LASTEXITCODE) { throw 'Drive client could not be unlocked.' }
+}
 $options = @()
 if (Test-Path -LiteralPath $clientPath -PathType Leaf) {
     try {

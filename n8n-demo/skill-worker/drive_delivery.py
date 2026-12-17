@@ -18,6 +18,8 @@ def drive_config():
     if not path.is_file():
         path = folder / 'drive-client.json'
     if not path.is_file():
+        if (TOOLS.parent / 'setup/drive-client.json.enc').is_file():
+            raise ValueError('Chạy setup\\drive.ps1 để mở khóa OAuth và đăng nhập Google Drive.')
         return [], None
     try:
         client = json.loads(path.read_text(encoding='utf-8-sig'))['installed']

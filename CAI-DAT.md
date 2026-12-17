@@ -18,6 +18,12 @@ Codex CLI cần có công cụ tạo ảnh tích hợp để chỉnh biểu cả
 
 Lệnh khởi động các worker Python cục bộ và điều phối tối đa 5 tác vụ. Giữ cửa sổ lệnh mở. Nếu bị ngắt, dùng `.\produce.cmd --resume <mã-đợt>` với mã đã in trên màn hình. Mỗi tập có một ZIP trong `List_channel/kênh N/projects/VideoNN`. Khi chọn Drive, worker chỉ xóa ZIP local sau khi kiểm tra bản trên Drive. Nếu tải lên lỗi, giữ ZIP để xử lý tiếp.
 
+## Kết nối Drive trên máy mới
+
+Repo chứa bản mã AES-256-GCM `setup/drive-client.json.enc`. Chuyển riêng file `%LOCALAPPDATA%\yt-render\drive-client.key` từ máy gốc sang cùng đường dẫn trên máy mới, hoặc dán nội dung khóa khi chương trình hỏi lần đầu. Không gửi khóa qua Git. Giữ một bản trong trình quản lý mật khẩu.
+
+Chạy `.\produce.cmd` và nhập URL Drive. Setup cài thư viện Python `cryptography` nếu cần, giải mã vào `%LOCALAPPDATA%\yt-render\drive-client.json` rồi mở trình duyệt để bạn đăng nhập Google. Mỗi máy cần cấp quyền riêng. Nếu chỉ muốn lưu ZIP tại máy, để trống URL.
+
 ## Google Drive báo 403 rate_limit_exceeded khi đăng nhập
 
 Nếu ứng dụng chung của rclone bị giới hạn đăng nhập mới, dùng OAuth riêng cho máy này.
@@ -31,7 +37,7 @@ Nếu ứng dụng chung của rclone bị giới hạn đăng nhập mới, dù
 powershell -NoProfile -ExecutionPolicy Bypass -File .\setup\drive.ps1
 ```
 
-Setup và worker ưu tiên `drive-client.json` ở gốc repo, sau đó tìm `%LOCALAPPDATA%\yt-render\drive-client.json`. Nếu cả hai đều thiếu, workflow dùng cấu hình mặc định của rclone. Token đăng nhập của mỗi tài khoản nằm ngoài repo trong `%LOCALAPPDATA%\yt-render` khi dùng OAuth riêng. Giữ kín file cấu hình và token. Nếu worker đang chạy từ trước khi cập nhật code, hãy khởi động lại worker sau khi đợt hiện tại kết thúc.
+Setup và worker ưu tiên `drive-client.json` ở gốc repo, tiếp đến `%LOCALAPPDATA%\yt-render\drive-client.json`. Khi cả hai đều thiếu, setup mở khóa bản mã. Token đăng nhập nằm ngoài repo trong `%LOCALAPPDATA%\yt-render`. Giữ kín file cấu hình và token.
 
 ## Chuẩn bị trên máy mới
 
