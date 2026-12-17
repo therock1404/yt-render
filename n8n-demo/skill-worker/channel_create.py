@@ -8,8 +8,9 @@ import re
 import shutil
 import subprocess
 import threading
+import unicodedata
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
 
 import channel_registry
 from ai_providers import run_agent
@@ -35,11 +36,18 @@ class InvalidSource(ValueError):
     pass
 
 
+def decode(text):
+    """Browsers copy non-ASCII handles percent-encoded (@Tu%E1%BB%95i...)."""
+    return unicodedata.normalize('NFC', unquote(text))
+
+
 def normalize(text):
     """Return (canonical_url, handle) or raise InvalidSource."""
     value = str(text or '').strip()
     if not value:
         raise InvalidSource('Dòng trống')
+    if value.startswith('@'):
+        value = decode(value)
     if re.fullmatch(r'@[\w.\-]{3,60}', value):
         return f'https://www.youtube.com/{value}', value
     if re.fullmatch(r'UC[\w-]{22}', value):
@@ -49,7 +57,7 @@ def normalize(text):
     parsed = urlparse(value)
     if parsed.hostname not in HOSTS:
         raise InvalidSource('Không phải URL kênh YouTube: ' + str(text).strip())
-    parts = [p for p in parsed.path.split('/') if p]
+    parts = [p for p in decode(parsed.path).split('/') if p]
     if parts and parts[0].startswith('@') and re.fullmatch(r'@[\w.\-]{3,60}', parts[0]):
         return f'https://www.youtube.com/{parts[0]}', parts[0]
     if len(parts) >= 2 and parts[0] == 'channel' and re.fullmatch(r'UC[\w-]{22}', parts[1]):

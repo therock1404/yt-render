@@ -39,6 +39,9 @@ class ChannelCreateTests(unittest.TestCase):
         self.assertEqual(cc.normalize('@abc_def'), ('https://www.youtube.com/@abc_def', '@abc_def'))
         self.assertEqual(cc.normalize('youtube.com/@abc/videos')[0], 'https://www.youtube.com/@abc')
         self.assertEqual(cc.normalize('https://www.youtube.com/channel/UC' + 'x' * 22)[1], '')
+        encoded = 'https://www.youtube.com/@Tu%E1%BB%95iGi%C3%A0T%E1%BB%B1Ch%E1%BB%A7-y7p'
+        self.assertEqual(cc.normalize(encoded)[1], '@TuổiGiàTựChủ-y7p')
+        self.assertEqual(cc.normalize('@Tu%E1%BB%95iGi%C3%A0')[1], '@TuổiGià')
         for bad in ('', 'hello world', 'https://example.com/@abc', 'https://www.youtube.com/watch?v=abcdefghijk'):
             with self.assertRaises(cc.InvalidSource):
                 cc.normalize(bad)
