@@ -18,6 +18,21 @@ Codex CLI cần có công cụ tạo ảnh tích hợp để chỉnh biểu cả
 
 Lệnh khởi động các worker Python cục bộ và điều phối tối đa 5 tác vụ. Giữ cửa sổ lệnh mở. Nếu bị ngắt, dùng `.\produce.cmd --resume <mã-đợt>` với mã đã in trên màn hình. Mỗi tập có một ZIP trong `List_channel/kênh N/projects/VideoNN`. Khi chọn Drive, worker chỉ xóa ZIP local sau khi kiểm tra bản trên Drive. Nếu tải lên lỗi, giữ ZIP để xử lý tiếp.
 
+## Google Drive báo 403 rate_limit_exceeded khi đăng nhập
+
+Nếu ứng dụng chung của rclone bị giới hạn đăng nhập mới, dùng OAuth riêng cho máy này.
+
+1. Tạo hoặc chọn một dự án trong [Google Cloud Console](https://console.cloud.google.com/) và bật [Google Drive API](https://console.cloud.google.com/apis/library/drive.googleapis.com).
+2. Trong Google Auth Platform, cấu hình Branding và Audience. Với Gmail cá nhân chọn External. Khi ở trạng thái Testing, thêm email Drive của bạn vào Test users. Trong Data Access, thêm phạm vi `https://www.googleapis.com/auth/drive`. Quyền này bao gồm cả đọc và ghi trên Drive.
+3. Vào [Clients](https://console.cloud.google.com/auth/clients), chọn Create client → Desktop app. Lưu JSON dưới tên `drive-client.json` cạnh `produce.cmd` ở gốc repo. Nếu đã có file của bạn, bỏ qua bước tạo mới.
+4. Từ thư mục repo, chạy riêng lệnh bên dưới rồi đăng nhập Google. Lệnh này không sản xuất video.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\setup\drive.ps1
+```
+
+Setup và worker ưu tiên `drive-client.json` ở gốc repo, sau đó tìm `%LOCALAPPDATA%\yt-render\drive-client.json`. Nếu cả hai đều thiếu, workflow dùng cấu hình mặc định của rclone. Token đăng nhập của mỗi tài khoản nằm ngoài repo trong `%LOCALAPPDATA%\yt-render` khi dùng OAuth riêng. Giữ kín file cấu hình và token. Nếu worker đang chạy từ trước khi cập nhật code, hãy khởi động lại worker sau khi đợt hiện tại kết thúc.
+
 ## Chuẩn bị trên máy mới
 
 - Sao chép kho nền đã duyệt gồm clip, `stock_catalog.json` và bằng chứng license vào `List_channel/kênh 1/assets/reusable_backgrounds/stock`. Tất cả kênh dùng chung kho này.

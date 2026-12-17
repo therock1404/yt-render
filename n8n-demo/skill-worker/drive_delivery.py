@@ -1,6 +1,7 @@
 """Google Drive delivery through the user's rclone OAuth remote."""
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -8,6 +9,28 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 TOOLS = Path(__file__).resolve().parents[2] / 'tools'
+
+
+def drive_config():
+    """Match setup/drive.ps1 even when the worker predates the new client file."""
+    folder = Path(os.environ['LOCALAPPDATA']) / 'yt-render'
+    path = TOOLS.parent / 'drive-client.json'
+    if not path.is_file():
+        path = folder / 'drive-client.json'
+    if not path.is_file():
+        return [], None
+    try:
+        client = json.loads(path.read_text(encoding='utf-8-sig'))['installed']
+        ident, secret = client['client_id'], client['client_secret']
+        if not re.fullmatch(r'[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com', ident) or not secret:
+            raise ValueError
+    except (KeyError, ValueError, TypeError) as exc:
+        raise ValueError('drive-client.json phải là OAuth Desktop app của Google') from exc
+    config = folder / f'drive-{ident}.conf'
+    if not config.is_file():
+        raise ValueError('Chưa kết nối Drive riêng. Chạy setup\\drive.ps1 để đăng nhập.')
+    return ['--config', str(config)], {**os.environ, 'RCLONE_CONFIG_GDRIVE_CLIENT_ID': ident,
+                                     'RCLONE_CONFIG_GDRIVE_CLIENT_SECRET': secret}
 
 
 def folder_id(value):
@@ -26,8 +49,10 @@ def run(folder, *args):
     exe = next(TOOLS.glob('rclone-v*-windows-amd64/rclone.exe'), None) or shutil.which('rclone')
     if not exe:
         raise ValueError('Cần cài rclone và kết nối Google Drive với tên gdrive')
-    result = subprocess.run([str(exe), *args, '--drive-root-folder-id', folder, '--ask-password=false',
+    options, env = drive_config()
+    result = subprocess.run([str(exe), *args, *options, '--drive-root-folder-id', folder, '--ask-password=false',
                              '--retries', '3', '--log-level', 'ERROR'], capture_output=True,
+                            env=env,
                             encoding='utf-8', errors='replace', creationflags=subprocess.CREATE_NO_WINDOW,
                             timeout=14400 if args[0] == 'copyto' else 90)
     if result.returncode:

@@ -25,10 +25,37 @@ if (-not $exe) {
         if (Test-Path -LiteralPath $archive) { Remove-Item -LiteralPath $archive }
     }
 }
-$remotes = & $exe listremotes
+$folder = Join-Path $env:LOCALAPPDATA 'yt-render'
+$clientPath = Join-Path (Split-Path $PSScriptRoot -Parent) 'drive-client.json'
+if (-not (Test-Path -LiteralPath $clientPath -PathType Leaf)) {
+    $clientPath = Join-Path $folder 'drive-client.json'
+}
+$options = @()
+if (Test-Path -LiteralPath $clientPath -PathType Leaf) {
+    try {
+        $client = (Get-Content -LiteralPath $clientPath -Raw -Encoding UTF8 | ConvertFrom-Json).installed
+    } catch { throw 'Invalid drive-client.json. Download the Google OAuth Desktop app JSON again.' }
+    if ($client.client_id -cnotmatch '^[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$' -or -not $client.client_secret) {
+        throw 'Expected Google OAuth Desktop app JSON in drive-client.json'
+    }
+    # This script runs in its own process. Do not pass the secret in command arguments.
+    New-Item -ItemType Directory -Path $folder -Force | Out-Null
+    $env:RCLONE_CONFIG_GDRIVE_CLIENT_ID = $client.client_id
+    $env:RCLONE_CONFIG_GDRIVE_CLIENT_SECRET = $client.client_secret
+    $options = @('--config', (Join-Path $folder ("drive-" + $client.client_id + ".conf")))
+    Write-Output 'Using your Google OAuth Desktop client.'
+}
+$remotes = & $exe listremotes @options
 if ($LASTEXITCODE) { throw 'Cannot read rclone config' }
 if ($remotes -notcontains 'gdrive:') {
     Write-Output 'Connect your Google Drive account in the browser.'
-    & $exe config create gdrive drive scope drive | Out-Null
-    if ($LASTEXITCODE) { throw 'Google Drive connection failed' }
+    & $exe config create gdrive drive scope drive @options | Out-Null
+    if ($LASTEXITCODE) { throw 'Google Drive connection failed. For OAuth 403 see CAI-DAT.md.' }
+} elseif ($options.Count) {
+    # A cancelled first login can leave the remote name without an OAuth token.
+    $configPath = $options[1]
+    if (-not (Select-String -LiteralPath $configPath -Pattern '^\s*token\s*=\s*\{.*"refresh_token"\s*:\s*"[^"]+"' -Quiet)) {
+        & $exe config reconnect gdrive: @options | Out-Null
+        if ($LASTEXITCODE) { throw 'Google Drive reconnect failed. See CAI-DAT.md.' }
+    }
 }
