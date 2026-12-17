@@ -5,6 +5,8 @@
 !/README.md
 !/CAI-DAT.md
 !/setup.ps1
+!/produce.cmd
+/tools/rclone-v*-windows-amd64/
 !/setup/
 !/n8n-demo/
 !/n8n-local/

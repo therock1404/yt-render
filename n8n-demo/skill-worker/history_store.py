@@ -15,6 +15,9 @@ CHANNELS = BASE / 'List_channel'
 HISTORY = CHANNELS / 'source-download-history.csv'
 ARCHIVE = CHANNELS / 'source-download-archive.txt'
 LOCK = CHANNELS / 'source-download-history.lock'
+FIELDS = ('channel_key,channel_slot,channel_name,source_channel,source_handle,video_id,video_title,'
+          'video_url,upload_date,duration_seconds,duration_hms,downloaded_at,video_path,file_size_bytes,'
+          'sha256,source_status,download_status,rights_status,processing_status,notes').split(',')
 
 
 @contextmanager
@@ -43,6 +46,8 @@ def locked(timeout=120):
 
 def read():
     """Return (fieldnames, rows). Callers that modify must hold locked()."""
+    if not HISTORY.exists():
+        return FIELDS.copy(), []
     with HISTORY.open(encoding='utf-8-sig', newline='') as stream:
         reader = csv.DictReader(stream)
         return reader.fieldnames, list(reader)

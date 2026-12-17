@@ -1,7 +1,8 @@
 # Cai dat sau khi clone. Chay lai duoc nhieu lan: phan da co se duoc bo qua.
 #   powershell -ExecutionPolicy Bypass -File .\setup.ps1
-# -SkipModel: khong tai model Whisper (~1.6 GB), se tai khi dung lan dau.
-param([switch]$SkipModel)
+# -WithN8n: cai them n8n va Piper cho cac workflow khac.
+# -SkipModel: chi dung khi da co model Whisper.
+param([switch]$SkipModel, [switch]$WithN8n)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -21,33 +22,35 @@ function Invoke-Checked($exe, [string[]]$arguments) {
     if ($LASTEXITCODE -ne 0) { throw "Loi ($LASTEXITCODE): $exe $arguments" }
 }
 
-if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
+if ($WithN8n -and -not (Get-Command node -ErrorAction SilentlyContinue)) {
     throw 'Chua co Node.js. Cai: winget install OpenJS.NodeJS.LTS (can ban 24), roi mo lai PowerShell.'
 }
 
-Write-Output '[1/6] n8n (npm ci)'
 $n8n = Join-Path $root 'n8n-local\node_modules\.bin\n8n.cmd'
-if (-not (Test-Path $n8n)) {
+if ($WithN8n -and -not (Test-Path $n8n)) {
+    Write-Output 'n8n (npm ci)'
     Push-Location (Join-Path $root 'n8n-local')
     try { Invoke-Checked 'npm.cmd' @('ci', '--no-audit', '--no-fund') } finally { Pop-Location }
 }
 
-Write-Output '[2/6] Python 3.11.9 rieng cho tool'
+Write-Output 'Python 3.11.9 rieng cho tool'
 $python = Join-Path $studio 'python\python.exe'
 if (-not (Test-Path $python)) {
     $zip = Join-Path $tmp 'python.zip'
-    Invoke-WebRequest 'https://www.nuget.org/api/v2/package/python/3.11.9' -OutFile $zip
+    Invoke-WebRequest -UseBasicParsing 'https://www.nuget.org/api/v2/package/python/3.11.9' -OutFile $zip
     Expand-Archive $zip (Join-Path $tmp 'python') -Force
     Copy-Item (Join-Path $tmp 'python\tools') (Join-Path $studio 'python') -Recurse
     Invoke-Checked $python @('-m', 'ensurepip', '--upgrade')
 }
 Invoke-Checked $python @('-m', 'pip', 'install', '-q', '-r', (Join-Path $root 'setup\requirements-studio.txt'))
 
-Write-Output '[3/6] yt-dlp va piper (venv)'
+Write-Output 'yt-dlp'
 $venvs = @(
-    @{ Path = 'tools\yt-dlp-meta-venv'; Req = 'setup\requirements-ytdlp.txt' },
-    @{ Path = 'tools\piper-runtime\.venv'; Req = 'setup\requirements-piper.txt' }
+    @{ Path = 'tools\yt-dlp-meta-venv'; Req = 'setup\requirements-ytdlp.txt' }
 )
+if ($WithN8n) {
+    $venvs += @{ Path = 'tools\piper-runtime\.venv'; Req = 'setup\requirements-piper.txt' }
+}
 foreach ($v in $venvs) {
     $dir = Join-Path $root $v.Path
     $py = Join-Path $dir 'Scripts\python.exe'
@@ -55,15 +58,15 @@ foreach ($v in $venvs) {
     Invoke-Checked $py @('-m', 'pip', 'install', '-q', '-r', (Join-Path $root $v.Req))
 }
 $voices = Join-Path $root 'tools\piper-runtime\voices'
-if (-not (Test-Path (Join-Path $voices 'vi_VN-vais1000-medium.onnx'))) {
+if ($WithN8n -and -not (Test-Path (Join-Path $voices 'vi_VN-vais1000-medium.onnx'))) {
     New-Item -ItemType Directory -Force $voices | Out-Null
     Invoke-Checked (Join-Path $root 'tools\piper-runtime\.venv\Scripts\python.exe') @('-m', 'piper.download_voices', 'vi_VN-vais1000-medium', '--data-dir', $voices)
 }
 
-Write-Output '[4/6] FFmpeg'
-if (-not (Test-Path (Join-Path $studio 'ffmpeg.exe'))) {
+Write-Output 'FFmpeg'
+if (-not (Test-Path (Join-Path $studio 'ffmpeg.exe')) -or -not (Test-Path (Join-Path $studio 'ffprobe.exe'))) {
     $zip = Join-Path $tmp 'ffmpeg.zip'
-    Invoke-WebRequest 'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip' -OutFile $zip
+    Invoke-WebRequest -UseBasicParsing 'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip' -OutFile $zip
     Expand-Archive $zip (Join-Path $tmp 'ffmpeg') -Force
     $bin = (Get-ChildItem (Join-Path $tmp 'ffmpeg') -Recurse -Filter ffmpeg.exe | Select-Object -First 1).DirectoryName
     Copy-Item (Join-Path $bin 'ffmpeg.exe'), (Join-Path $bin 'ffprobe.exe') $studio
@@ -71,14 +74,18 @@ if (-not (Test-Path (Join-Path $studio 'ffmpeg.exe'))) {
     if ($cut) { Copy-Item (Join-Path $bin '*.exe') $cut.FullName }
 }
 
-Write-Output '[5/6] Model Whisper large-v3-turbo'
 if (-not $SkipModel) {
-    Invoke-Checked $python @('-c', 'import sys; from faster_whisper import download_model; download_model(''large-v3-turbo'', cache_dir=sys.argv[1])', (Join-Path $studio 'models'))
+    Write-Output 'Whisper (GPU: large-v3-turbo, CPU: small)'
+    Invoke-Checked $python @('-c', 'import sys, ctranslate2; from faster_whisper import download_model; download_model(''large-v3-turbo'' if ctranslate2.get_cuda_device_count() else ''small'', cache_dir=sys.argv[1])', (Join-Path $studio 'models'))
 }
 
-Write-Output '[6/6] Du lieu n8n: workflow + Data Table rong'
 $ai = Join-Path $root 'n8n-demo\skill-worker\ai_providers.json'
 if (-not (Test-Path $ai)) { Copy-Item (Join-Path $root 'n8n-demo\skill-worker\ai_providers.example.json') $ai }
+if (-not $WithN8n) {
+    Write-Output 'Xong. Chay: .\produce.cmd'
+    return
+}
+Write-Output 'Du lieu n8n: workflow + Data Table rong'
 $data = Join-Path $root 'n8n-data'
 if (Test-Path (Join-Path $data '.n8n\database.sqlite')) {
     Write-Output 'Da co database n8n - giu nguyen, khong nhap lai.'
