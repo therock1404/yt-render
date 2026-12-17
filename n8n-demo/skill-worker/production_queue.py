@@ -179,9 +179,11 @@ class ProductionQueue:
         position = waiting.index(job['ticket_id']) + 1 if job['ticket_id'] in waiting else 0
         admitted = job['ticket_id'] in self.data['active']
         stage = None
+        files = []
         if job.get('run_id'):
             try:
                 stages = self.load_run(job['run_id']).get('stages', {})
+                files = (stages.get('qc', {}).get('delivery') or {}).get('files', [])
                 stage = next((name for name in ('analyze', 'footage', 'produce', 'qc') if stages.get(name, {}).get('status') in ('queued', 'running', 'failed', 'interrupted')), None)
                 if stage is None:
                     stage = next((name for name in ('qc', 'produce', 'footage', 'analyze') if name in stages), None)
@@ -191,7 +193,7 @@ class ProductionQueue:
                 'admitted': admitted, 'queue_position': position, 'run_id': job.get('run_id'),
                 'execution_id': job.get('execution_id'), 'error': job.get('error'),
                 'batch_id': job.get('batch_id'), 'limit': self.data['limit'],
-                'stage': stage,
+                'stage': stage, 'files': files,
                 'queue_message': 'Đã có lượt xử lý' if admitted else f'Đang xếp hàng; vị trí {position}'}
 
     def snapshot(self):
@@ -203,6 +205,8 @@ class ProductionQueue:
 
     def _enqueue(self, payload):
         request = {k: str(payload.get(k, '')).strip() for k in ('channel_key', 'episode', 'source_file', 'revision')}
+        if payload.get('shared_batch'):
+            request.update({k: payload[k] for k in ('shared_batch','source_url','drive_folder','video_id')})
         request.update(revision=request['revision'] or '1', request_source=payload.get('request_source', 'manual'), confirm_start=True)
         if not request['channel_key'] or not re.fullmatch(r'Video\d{2,4}', request['episode']) or not re.fullmatch(r'[a-zA-Z0-9_-]{1,30}', request['revision']):
             raise QueueError('Choose channel and episode before queue admission', 400)
@@ -214,7 +218,7 @@ class ProductionQueue:
             same_source = request['source_file'] and job['request'].get('source_file') == request['source_file']
             if job['status'] in ('failed', 'cancelled'):
                 continue
-            if same_episode or same_source:
+            if same_episode or same_source or (request.get('video_id') and request['video_id'] == job['request'].get('video_id')):
                 if job.get('execution_id') == execution and job['request'] == request and job['status'] != 'succeeded':
                     return job
                 raise QueueError('Tập hoặc video nguồn đã hoàn tất, đang chạy hoặc đã xếp hàng')
@@ -237,8 +241,8 @@ class ProductionQueue:
     def enqueue_batch(self, payloads, execution, limit, raw_form=None, ai_order=None):
         if not isinstance(execution, (str, int)) or not str(execution).strip():
             raise QueueError('An n8n execution ID is required', 400)
-        if type(limit) is not int or not 1 <= limit <= 4 or not 1 <= len(payloads) <= 100:
-            raise QueueError('Chọn 1–4 video đồng thời, tối đa 100 video mỗi đợt', 400)
+        if type(limit) is not int or not 1 <= limit <= 5 or not payloads:
+            raise QueueError('Cần tác vụ và mức đồng thời từ 1 đến 5', 400)
         batch_id = hashlib.sha256(str(execution).encode()).hexdigest()[:24]
         self.sync()
         with self.lock:

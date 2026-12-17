@@ -65,7 +65,7 @@ def select(context, plan=None, clips=None):
                   'scenes': [{'scene': i + 1, 'clips': 0, 'relevant': 0, 'keywords': b.get('stock_keywords', []), 'matched': []}
                              for i, b in enumerate(plan['scene_beats'])]}
         (work / 'footage_selection_report.json').write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding='utf-8')
-        raise ValueError('Kho stock của kênh chưa có clip nào có tag; tự động tìm và tải clip Pexels')
+        raise ValueError('Kho stock của kênh chưa có clip nào có tag; hãy bổ sung clip và tag vào kho nền chung')
     durations = {c['uri']: c['duration'] for c in clips}
     beats = plan['scene_beats']
     episode_keywords = [k for b in beats for k in b.get('stock_keywords', [])]

@@ -1,11 +1,7 @@
 {
-  "updatedAt": "2026-12-10T01:05:29.067Z",
-  "createdAt": "2026-12-04T04:40:34.481Z",
   "id": "cash2S0DEQE9n630",
   "name": "YouTube — Tác vụ sản xuất video (nội bộ)",
-  "description": "Tác vụ nội bộ cho một video; workflow chính gọi tự động. Giữ lượt theo giới hạn chung, chạy bốn giai đoạn và lưu tiến độ riêng.",
   "active": false,
-  "isArchived": false,
   "nodes": [
     {
       "id": "048a603c-a3a4-47b7-a228-272f71356547",
@@ -182,7 +178,7 @@
     },
     {
       "id": "df5548ff-de90-4966-9ae5-ad648ddf80d8",
-      "name": "2. AI tìm và chọn video nền",
+      "name": "2. Chọn clip từ kho nền chung",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
@@ -318,7 +314,7 @@
     },
     {
       "id": "e07bf741-9e1c-421c-87c1-e1a5b5577073",
-      "name": "3. Dựng video và tạo bộ nội dung",
+      "name": "3. Render video",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
@@ -454,7 +450,7 @@
     },
     {
       "id": "b01d329a-3534-4bd8-8be6-269c6e737373",
-      "name": "4. AI kiểm tra và sửa lỗi",
+      "name": "4. QC, đóng ZIP và giao file",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
@@ -603,7 +599,7 @@
             {
               "id": "done",
               "name": "production_status",
-              "value": "Hoàn tất theo skill; chưa upload",
+              "value": "={{ $json.delivery.uploaded ? 'Đã xác minh ZIP trên Drive' : 'Đã tạo ZIP local' }}",
               "type": "string"
             },
             {
@@ -698,7 +694,7 @@
     },
     {
       "id": "717e1612-4910-42b1-b8bb-9de60640f7b5",
-      "name": "Đã thông qua AI QC",
+      "name": "Đã qua QC",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
       "position": [
@@ -1188,7 +1184,7 @@
         ]
       ]
     },
-    "2. AI tìm và chọn video nền": {
+    "2. Chọn clip từ kho nền chung": {
       "main": [
         [
           {
@@ -1271,7 +1267,7 @@
         ]
       ]
     },
-    "3. Dựng video và tạo bộ nội dung": {
+    "3. Render video": {
       "main": [
         [
           {
@@ -1354,7 +1350,7 @@
         ]
       ]
     },
-    "4. AI kiểm tra và sửa lỗi": {
+    "4. QC, đóng ZIP và giao file": {
       "main": [
         [
           {
@@ -1423,7 +1419,7 @@
       "main": [
         [
           {
-            "node": "Đã thông qua AI QC",
+            "node": "Đã qua QC",
             "type": "main",
             "index": 0
           }
@@ -1441,7 +1437,7 @@
       "main": [
         [
           {
-            "node": "2. AI tìm và chọn video nền",
+            "node": "2. Chọn clip từ kho nền chung",
             "type": "main",
             "index": 0
           }
@@ -1452,7 +1448,7 @@
       "main": [
         [
           {
-            "node": "3. Dựng video và tạo bộ nội dung",
+            "node": "3. Render video",
             "type": "main",
             "index": 0
           }
@@ -1463,14 +1459,14 @@
       "main": [
         [
           {
-            "node": "4. AI kiểm tra và sửa lỗi",
+            "node": "4. QC, đóng ZIP và giao file",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Đã thông qua AI QC": {
+    "Đã qua QC": {
       "main": [
         [
           {
@@ -1711,80 +1707,5 @@
     "callerPolicy": "workflowsFromAList",
     "callerIds": "EWFBQyzx4OKMoLPu"
   },
-  "meta": {
-    "aiBuilderAssisted": true,
-    "builderVariant": "mcp"
-  },
-  "nodeGroups": [
-    {
-      "id": "c2e97e7b-264b-488c-80e4-0198672bb85d",
-      "name": "1. AI phân tích nguồn",
-      "nodeIds": [
-        "5cfabaff-1417-43ef-90fb-58cbb8a0ba1f",
-        "0b998e7e-a77d-4729-8b26-b4aaf1eba148",
-        "264c0da6-6e4f-4841-83ac-32c2c3a39b18",
-        "5de5950d-750d-4865-ba09-f224fd0490c4",
-        "c76a0e90-76fc-4006-8cc0-7b78cdf045f2",
-        "4c7b8140-c5fe-4c2f-8dd7-b1e015642e91",
-        "84358573-b34c-4d84-9e0a-a3e80709c21c",
-        "cb1495ad-017c-491d-9abf-a774be3f0836"
-      ],
-      "description": "Đọc toàn bộ narration, cắt intro/outro, lập kế hoạch nội dung và cảnh."
-    },
-    {
-      "id": "2f2f1e39-1352-4f63-818d-e9a7452368ff",
-      "name": "2. AI tìm và chọn video nền",
-      "nodeIds": [
-        "df5548ff-de90-4966-9ae5-ad648ddf80d8",
-        "309cbbf2-1b7a-48a7-aec2-6a0ca9b6546c",
-        "53bc8693-2afe-4a1a-a539-ce8a63832a45",
-        "95dc71e6-4a6b-4b1b-b9cc-64103febb9d8",
-        "4a4dcebe-9090-4503-aee9-a2c24a4bad8b",
-        "4db65b13-e9e9-4ad8-a818-083b2d033bbc",
-        "039132ab-7dc2-4277-b321-9186c248253b",
-        "f4fb8f2a-2453-4308-aa8e-cbfa010d00d0"
-      ],
-      "description": "Chọn hoặc tải footage theo từng đoạn truyện; lưu nguồn và quyền sử dụng."
-    },
-    {
-      "id": "f33c52c6-f6f4-4a1e-b74b-721170940224",
-      "name": "3. Dựng video và tạo bộ nội dung",
-      "nodeIds": [
-        "e07bf741-9e1c-421c-87c1-e1a5b5577073",
-        "32aaddc1-7765-49e2-97a4-ad9f40e07ca4",
-        "0b892eed-f126-41eb-a637-82a8f4b90a11",
-        "c6bac2ce-862b-481e-9c4c-a8c5a2c6c772",
-        "60c70197-3249-4cb3-97a7-dd954d0ebbf2",
-        "d11b8ebb-c151-4c44-a312-63b7520c7a8c",
-        "e2d6d3ba-9ba4-4e15-b948-6e7ea417cb20",
-        "4853e258-74e5-4628-9654-1038a2cc46c8"
-      ],
-      "description": "Dựng cả tập qua VRS, tạo thumbnail tiếng Việt và metadata riêng."
-    },
-    {
-      "id": "0996c98e-b8a4-4ae8-a445-776c5ef60655",
-      "name": "4. AI kiểm tra và sửa lỗi",
-      "nodeIds": [
-        "b01d329a-3534-4bd8-8be6-269c6e737373",
-        "1da25c10-6344-493a-8f44-bb15bec8fe6d",
-        "a167e7e8-0f75-4e05-8baa-2b26a0a01a2d",
-        "7266175a-0aa9-42a4-b326-f55bf28e83db",
-        "fb953a72-c9c0-4ae9-b2b1-5e7488a29188",
-        "432a2c3e-6ef3-4f9b-9503-ddbbe1b6994e",
-        "717e1612-4910-42b1-b8bb-9de60640f7b5",
-        "132dab88-ec04-4979-8a7d-caef489f5a44",
-        "cea593c0-df38-4378-9b30-bf0192d73e41"
-      ],
-      "description": "AI kiểm tra nội dung/hình/tiếng, sửa lỗi; chỉ bàn giao khi QC đạt."
-    }
-  ],
-  "versionId": "4ebbc872-3795-42a9-a183-74dd1e4b42ea",
-  "versionCounter": 8,
-  "triggerCount": 0,
-  "sourceWorkflowId": null,
-  "tags": [],
-  "versionMetadata": {
-    "name": "Added Kiểm tra / bật worker; updated Kiểm tra nguồn và mở hồ sơ sản xuất, 1. AI…",
-    "description": "Added nodes: Kiểm tra / bật worker\nUpdated nodes: Kiểm tra nguồn và mở hồ sơ sản xuất, 1. AI phân tích nguồn, Tiến độ 1, 2. AI tìm và chọn video nền, Tiến độ 2 and 12 more\nConnections: 3 added, 2 removed"
-  }
+  "parentFolderId": null
 }

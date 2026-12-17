@@ -127,7 +127,7 @@ class Stages(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             context = {'work': tmp}
             with patch.object(server, 'get_run', return_value=context), patch.object(server, 'update_stage') as update, \
-                 patch.object(server, 'stock_inventory'), patch.object(server, 'record_selection'), \
+                 patch.object(server, 'record_selection'), \
                  patch.object(server.footage_select, 'select', return_value={'scenes': [1], 'library_clips': 9, 'rounds': 1}), \
                  patch.object(server, 'stage_files'), patch.object(server, 'run_bounded') as ai:
                 server.run_stage('fixture', 'footage')

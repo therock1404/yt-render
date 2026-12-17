@@ -25,12 +25,12 @@ import ai_providers
 import history_store
 import episode_brief
 import footage_select
-import stock_search
+import drive_delivery
 import packaging
 import source_fetch
 from video_ai_budget import run_bounded
 from channel_stock import record_selection
-from footage_coverage import prepare_brief as stock_inventory
+
 
 PORT = 9281
 ROOT = Path(__file__).resolve().parent
@@ -79,7 +79,7 @@ def get_run(run_id):
 
 
 def intake(data):
-    selected = channel_registry.resolve(data)
+    selected = source_fetch.batch_channel(data) if data.get('shared_batch') else channel_registry.resolve(data)
     slot, episode = selected['channel'], selected['episode']
     revision = str(data.get('revision', '1'))
     if not re.fullmatch(r'Video\d{2,4}', episode):
@@ -88,7 +88,7 @@ def intake(data):
         raise ValueError('revision must contain letters, numbers, underscores or hyphens')
     channel = contained(Path(selected['folder_path']), CHANNELS)
     project = contained(channel / 'projects' / episode, channel)
-    if not (channel / 'channel_profile.md').is_file() or not SKILL.is_file() or not ai_providers.chain('analyze'):
+    if (not data.get('shared_batch') and not (channel / 'channel_profile.md').is_file()) or not SKILL.is_file() or not ai_providers.chain('analyze'):
         raise ValueError('Channel profile, production skill or an enabled AI provider (ai_providers.json) is missing')
     manifest_path = project / 'working/project_manifest.json'
     manifest = read(manifest_path) if manifest_path.is_file() else {}
@@ -146,7 +146,8 @@ def intake(data):
         library_source = str(source)
     source_thumb = source_fetch.thumbnail_of(library_source or source)
     source_info = source_fetch.info_of(library_source or source)
-    context = {'run_id': run_id, 'channel': slot, 'channel_key': selected['channel_key'],
+    context = {'shared_batch': bool(data.get('shared_batch')), 'drive_folder': data.get('drive_folder', ''),
+               'run_id': run_id, 'channel': slot, 'channel_key': selected['channel_key'],
                'channel_name': selected['name'], 'registry_version': selected['registry_version'],
                'channel_record': {k: v for k, v in selected.items() if k not in ('episode', 'source_file', 'revision', 'dry_run', 'confirm_start')},
                'episode': episode, 'revision': revision,
@@ -444,50 +445,9 @@ def run_stage(run_id, stage):
                        f"{len(plan['scene_beats'])} đoạn, giữ {sum(k['end'] - k['start'] for k in plan['keep_ranges']):.0f}s")
         elif stage == 'footage':
             update_stage(run_id, stage, message='Chọn footage bằng code theo tag và bộ xếp lịch (không gọi AI)')
-            stock_inventory(context, CHANNELS)
-            added_total = 0
-            max_rounds, refill_round, match_rounds = stock_search.ROUNDS, -1, 0
-            while True:
-                refill_round += 1
-                (work / 'footage_selection_report.json').unlink(missing_ok=True)
-                try:
-                    report = footage_select.select(context)
-                    if not report.get('unmatched'):
-                        break
-                    if match_rounds >= stock_search.ROUNDS_UNMATCHED:
-                        report['search_exhausted'] = True
-                        write(work / 'footage_selection_report.json', report)
-                        break
-                    match_rounds += 1
-                    update_stage(run_id, stage, message=f"Cảnh {report['unmatched']} chưa có clip khớp; "
-                                                        f"tìm thêm clip Pexels, vòng {match_rounds}")
-                    try:
-                        added_total += stock_search.refill(
-                            context, report, read(work / 'content_plan.json'),
-                            lambda text, schema: ai_json(run_id, stage, 'stock_search', context, text, schema), probe)
-                    except (RuntimeError, ValueError) as exc:
-                        print('stock search for unmatched scenes failed: ' + ascii(str(exc)), flush=True)
-                except ValueError as exc:
-                    shortage = read(work / 'footage_selection_report.json') if (work / 'footage_selection_report.json').is_file() else None
-                    if shortage and shortage.get('library_clips') == 0:
-                        max_rounds = stock_search.ROUNDS_EMPTY
-                    if refill_round >= max_rounds or not shortage or shortage.get('feasible', True):
-                        raise
-                    update_stage(run_id, stage, message=f'Kho clip thiếu ({exc}); tìm và tải thêm clip Pexels, vòng {refill_round + 1}')
-                    try:
-                        added = stock_search.refill(
-                            context, shortage, read(work / 'content_plan.json'),
-                            lambda text, schema: ai_json(run_id, stage, 'stock_search', context, text, schema), probe)
-                    except RuntimeError as failed:
-                        if 'vượt trần' not in str(failed):
-                            raise
-                        continue  # this search ran over its tool budget; the next round starts fresh
-                    added_total += added
-                    if not added:
-                        raise ValueError(f'{exc}; đã tìm Pexels nhưng không tải được clip mới') from exc
+            report = footage_select.select(context)
             record_selection(context)
-            message = (f"{len(report['scenes'])} cảnh từ {report['library_clips']} clip kho kênh, {report['rounds']} vòng xếp lịch"
-                       + (f"; đã tải thêm {added_total} clip Pexels" if added_total else ''))
+            message = f"{len(report['scenes'])} cảnh từ kho chung gồm {report['library_clips']} clip"
         elif stage == 'produce':
             packaging.template(context)
             run_media(run_id, stage, context, 'render', log)
@@ -506,20 +466,28 @@ def run_stage(run_id, stage):
             # Different videos can finish together; serialize shared history/archive writes.
             with FINALIZE_LOCK:
                 delivery = finalize(context)
-            try:
-                if episode_zip.requested(run_id):
-                    update_stage(run_id, stage, message='Đang nén zip và dọn thư mục tập')
-                    target = episode_zip.pack(context['project'], delivery['files'])
-                    delivery['files'] = [str(target)]
-                    message += f'; đã đóng gói {target.name}'
-            except (OSError, ValueError, StopIteration) as exc:
-                delivery['zip_error'] = str(exc)  # the video is already delivered; never fail it for packaging
-                message += f'; không nén được zip: {exc}'
+            if context.get('shared_batch') or episode_zip.requested(run_id):
+                update_stage(run_id, stage, message='Đang đóng gói và kiểm tra ZIP')
+                target = episode_zip.pack(context['project'], delivery['files'])
+                record = STATE / 'delivered' / run_id / 'delivery.json'
+                delivery['files'] = [str(target)]
+                write(record, delivery)
+                message += f'; đã đóng gói {target.name}'
+                if context.get('drive_folder'):
+                    update_stage(run_id, stage, message='Đang tải ZIP lên Google Drive', delivery=delivery)
+                    receipt = drive_delivery.upload(target, context['drive_folder'])
+                    delivery.update(uploaded=True, drive=receipt, files=[receipt['url']])
+                    write(record, delivery)
+                    target.unlink()
+                    if not any(target.parent.iterdir()):
+                        target.parent.rmdir()
+                    message += '; đã xác minh ZIP trên Drive'
         update_stage(run_id, stage, status='succeeded', message=message, delivery=delivery)
     except Exception as exc:
         update_stage(run_id, stage, status='failed', error=str(exc), message='Stopped; inspect stage log')
-        with log.open('a', encoding='utf-8') as out:
-            out.write(traceback.format_exc())
+        if log.parent.is_dir():
+            with log.open('a', encoding='utf-8') as out:
+                out.write(traceback.format_exc())
     finally:
         with LOCK:
             ACTIVE.pop(run_id, None)
@@ -629,6 +597,11 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == '__main__':
+    from core.cpu_limit import apply_cpu_limit
+    limited, message = apply_cpu_limit(80)
+    if not limited:
+        raise RuntimeError(message)
+    print(message, flush=True)
     STATE.mkdir(parents=True, exist_ok=True)
     server = ThreadingHTTPServer(('127.0.0.1', PORT), Handler)
     for state_file in STATE.glob('*.json'):

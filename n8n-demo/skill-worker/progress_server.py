@@ -139,10 +139,10 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(200, QUEUE.batch(batch_id))
                 with QUEUE.lock:
                     existing = reserved_sources(execution)
-                jobs = production_form.plan_batch(body.get('keys'), body.get('count'), existing)  # slow: scans YouTube, no lock held
+                jobs = production_form.shared_batch(body, existing)  # slow: scans YouTube, no lock held
                 with QUEUE.lock:
                     production_form.assign_episodes(jobs, QUEUE.data['jobs'])
-                    return self.reply(200, QUEUE.enqueue_batch(jobs, execution, body.get('max_parallel'), body.get('raw_form'), ai_providers.choose(body.get('ai'))))
+                    return self.reply(200, QUEUE.enqueue_batch(jobs, execution, 5, body, ai_providers.choose([])))
             fetch = re.fullmatch(r'/queue/tickets/([a-f0-9]{24})/fetch', self.path)
             if fetch:
                 return self.reply(200, FETCH.start(fetch[1]))

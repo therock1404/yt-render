@@ -13,6 +13,14 @@ LOCK = threading.RLock()
 
 
 def root_for(context):
+    if context.get('shared_batch'):
+        from footage_coverage import linked
+        root = Path(__file__).resolve().parents[2]
+        for part in ('List_channel', 'kênh 1', 'assets', 'reusable_backgrounds', 'stock'):
+            root = root / part
+            if linked(root) or not root.is_dir():
+                raise ValueError(f'Kho nền chung thiếu hoặc là liên kết: {root}')
+        return root
     channel = Path(context.get('channel_dir') or Path(context['project']).parents[1]).resolve()
     root = channel / 'assets/reusable_backgrounds/stock'
     from footage_coverage import linked

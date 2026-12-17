@@ -23,7 +23,7 @@ def _convert(mixer, engine, clip, folder, log_path):
     target = folder / f'{clip.stem[:60]}-{key[:12]}.mp4'
     if target.is_file():
         return target, False
-    partial = folder / f'{target.stem}.part.mp4'
+    partial = folder / f'{target.stem}.{os.getpid()}.part.mp4'
     command = ['ffmpeg', '-y', '-loglevel', 'warning', *mixer.cpu_limit_args(), '-threads', str(mixer.FFMPEG_CPU_THREADS),
                '-an', '-i', str(clip), '-vf', filters, *encoding, '-an', str(partial)]
     with open(log_path, 'w', encoding='utf-8') as log:
@@ -31,7 +31,11 @@ def _convert(mixer, engine, clip, folder, log_path):
     if code != 0 or engine._get_media_duration(partial) < 1:
         partial.unlink(missing_ok=True)
         raise RuntimeError(f'Cannot prepare {clip.name}: ffmpeg code {code}, see {log_path}')
-    os.replace(partial, target)
+    try:
+        os.rename(partial, target)  # Windows: another render may have published this clip first
+    except FileExistsError:
+        partial.unlink()
+        return target, False
     return target, True
 
 

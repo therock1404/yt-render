@@ -22,7 +22,7 @@ YT_DLP = BASE / 'tools/yt-dlp-meta-venv/Scripts/yt-dlp.exe'
 FFMPEG = BASE / 'tools/VideoRemakerStudio'
 HIDDEN = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 VIDEO_ID = re.compile(r'[A-Za-z0-9_-]{11}')
-RIGHTS = 'user-confirmed; source channel registered by the user'
+RIGHTS = 'user-confirmed; source channel supplied by the user'
 THUMBNAIL_SUFFIX = '.thumbnail.jpg'
 INFO_SUFFIX = '.source_info.txt'
 CATALOG_SIZE = 200
@@ -130,9 +130,36 @@ def plan(key, count, reserved=(), fetch_catalog=None, fetch_detail=None):
     return picks
 
 
-def catalog(source):
+def normalize_source(value):
+    value = str(value or '').strip()
+    match = re.fullmatch(r'(?:(?:https?://)?(?:www\.|m\.)?youtube\.com/)?(@[\w.-]+|channel/UC[\w-]{22}|(?:user|c)/[\w.-]+)(?:/videos)?/?(?:\?[^#\s]*)?', value)
+    if not match or match[1].split('/')[-1].strip('.') == '':
+        raise ValueError('Nhập URL kênh YouTube hoặc @handle hợp lệ')
+    return 'https://www.youtube.com/' + match[1]
+
+
+def batch_channel(request):
+    from footage_coverage import linked
+    key = request['channel_key']
+    if not re.fullmatch(r'kenh-[1-9]\d{0,3}', key):
+        raise ValueError('Mã kênh không hợp lệ')
+    slot = key[5:]
+    source = normalize_source(request['source_url'])
+    handle = source.split('/')[-1]
+    root = BASE / 'List_channel'
+    channel = root / f'kênh {slot}'
+    for folder in (root, channel, channel / 'projects', channel / 'assets', channel / 'assets/source_library',
+                   channel / 'assets/source_library' / (safe(handle) or 'source')):
+        folder.mkdir(exist_ok=True)
+        if linked(folder):
+            raise ValueError(f'Không dùng liên kết thư mục: {folder}')
+    return dict(channel_key=key, slot=int(slot), channel=slot, name=channel.name, folder_path=str(channel),
+                source_url=source, source_handle=handle, registry_version='batch', episode=request.get('episode',''))
+
+
+def catalog(source, limit=CATALOG_SIZE):
     url = source.rstrip('/') + ('' if source.rstrip('/').endswith('/videos') else '/videos')
-    data = json.loads(run_ytdlp(['--flat-playlist', '--dump-single-json', '--playlist-end', str(CATALOG_SIZE), url], 240))
+    data = json.loads(run_ytdlp(['--flat-playlist', '--dump-single-json', *(['--playlist-end', str(limit)] if limit else []), url], 240))
     return data.get('entries', [])
 
 
@@ -165,7 +192,7 @@ class SourceFetch:
 
     def __init__(self, queue):
         self.queue = queue
-        self.lock = threading.Lock()
+        self.lock = threading.RLock()
         self.jobs = {}
         with queue.lock:
             changed = False
@@ -222,7 +249,7 @@ class SourceFetch:
 
     def fetch(self, ticket, request):
         key = request['channel_key']
-        channel = channel_registry.resolve({'channel_key': key})
+        channel = batch_channel(request) if request.get('shared_batch') else channel_registry.resolve({'channel_key': key})
         path = Path(request['source_file']).resolve()
         library = (Path(channel['folder_path']) / 'assets/source_library').resolve()
         if not path.is_relative_to(library):
@@ -270,6 +297,12 @@ class SourceFetch:
                 pass  # title/description are a bonus: a video removed from YouTube must not stop production
         with path.open('rb') as stream:
             digest = hashlib.file_digest(stream, 'sha256').hexdigest()
+        if request.get('shared_batch') and (not thumbnail_ok or not sidecar.is_file() or sidecar.stat().st_size < 20):
+            raise ValueError('Chưa tải đủ thumbnail và thông tin nguồn, giữ video để thử lại')
+        if info is None and request.get('shared_batch'):
+            _, rows = history_store.read()
+            if not any(r.get('sha256') == digest and r.get('channel_key') == key for r in rows):
+                info = detail(vid)
         if info is not None:
             history_store.append({
                 'channel_key': key, 'channel_slot': f"kênh {channel['slot']}", 'channel_name': channel['name'],
@@ -277,7 +310,7 @@ class SourceFetch:
                 'video_id': vid, 'video_title': info.get('title', ''), 'video_url': 'https://www.youtube.com/watch?v=' + vid,
                 'upload_date': info.get('upload_date', ''), 'duration_seconds': info.get('duration', ''),
                 'downloaded_at': datetime.now(timezone.utc).isoformat(), 'video_path': str(path),
-                'file_size_bytes': path.stat().st_size, 'sha256': digest, 'source_status': 'Data Table source channel',
+                'file_size_bytes': path.stat().st_size, 'sha256': digest, 'source_status': channel['source_url'] if request.get('shared_batch') else 'Data Table source channel',
                 'download_status': 'downloaded', 'rights_status': RIGHTS, 'processing_status': 'not rendered',
                 'notes': 'Downloaded by production stage 0, 360p'})
             history_store.archive_add(vid)

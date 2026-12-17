@@ -53,11 +53,14 @@ def pack(project, files):
     if any(f.parent.resolve() != project.resolve() or not f.is_file() for f in files):
         raise ValueError('Delivered files are not all in the episode folder')
     members = {f.name: f for f in files}
-    notes = project / 'footage/SOURCES.md'
-    if notes.is_file():
-        members['SOURCES.md'] = notes
+    for name in ('SOURCES.md', 'SELECTED_STOCK.md', 'channel-stock-selection.json'):
+        notes = project / 'footage' / name
+        if notes.is_file():
+            members[name] = notes
     target = project / (video.stem + '.zip')
     temp = target.with_name(target.name + '.partial')
+    if target.exists():
+        raise ValueError('ZIP đã tồn tại, không ghi đè')
     with zipfile.ZipFile(temp, 'w', zipfile.ZIP_STORED) as archive:  # video does not compress further
         for name, path in members.items():
             archive.write(path, name)
@@ -69,8 +72,8 @@ def pack(project, files):
     for path in list(project.iterdir()):
         if path == target:
             continue
-        if path.is_dir():
+        if path.is_dir() and path.name in ('working', 'footage', 'inputs', 'deliverables'):
             shutil.rmtree(path)
-        else:
+        elif path in files:
             path.unlink()
     return target

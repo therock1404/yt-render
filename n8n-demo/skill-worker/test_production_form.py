@@ -94,7 +94,7 @@ class PlanTests(unittest.TestCase):
             jobs = form.plan_batch(['kenh-2', 'kenh-3'], '2')
         self.assertEqual(len(jobs), 4)
         self.assertTrue(all(j['request_source'] == 'form' for j in jobs))
-        for keys, count in ((['kenh-2', 'kenh-2'], 1), ([], 1), (['kenh-2'], 11), (['kenh-2'], None)):
+        for keys, count in ((['kenh-2', 'kenh-2'], 1), ([], 1), (['kenh-2'], 0), (['kenh-2'], None)):
             with self.assertRaises(ValueError):
                 form.plan_batch(keys, count)
 
