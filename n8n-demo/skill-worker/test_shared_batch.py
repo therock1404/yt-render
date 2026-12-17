@@ -103,6 +103,18 @@ class SharedBatch(unittest.TestCase):
                              answer['description'] + '\n\n' + ' '.join(answer['hashtags']))
             self.assertEqual((self.base / 'tags.txt').read_text(encoding='utf-8'), ', '.join(answer['tags']))
 
+    def test_long_thumbnail_lines_are_wrapped_to_limit(self):
+        answer = dict(status='completed', title='Một ngày trở về', description='Câu chuyện gia đình.',
+                      hook_lines=['NÊN BỊ COI THƯỜNG?', 'VÀO VIỆN DƯỠNG LÃO'], palette='amber',
+                      portrait_path='new.png', hashtags=['#truyện', '#giađình', '#tâmsự'],
+                      tags=[f'tag {i}' for i in range(15)])
+        (self.base / 'package-response.json').write_text(json.dumps(answer, ensure_ascii=False), encoding='utf-8')
+        with patch.object(packaging, 'portrait', return_value=self.base / 'new.png'), \
+             patch.object(packaging.subprocess, 'run'):
+            packaging.publish(dict(work=str(self.base), source_thumbnail='source.jpg'), answer)
+        self.assertEqual(answer['hook_lines'], ['NÊN BỊ COI', 'THƯỜNG?', 'VÀO VIỆN', 'DƯỠNG LÃO'])
+        self.assertLessEqual(max(map(len, answer['hook_lines'])), 16)
+
     def test_drive_integrity_and_local_cleanup(self):
         folder = drive_delivery.folder_id('https://drive.google.com/drive/u/0/folders/abcdefghijkl?usp=sharing')
         for valid in (False, True):

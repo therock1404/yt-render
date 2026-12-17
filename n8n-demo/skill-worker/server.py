@@ -89,7 +89,7 @@ def intake(data):
         raise ValueError('revision must contain letters, numbers, underscores or hyphens')
     channel = contained(Path(selected['folder_path']), CHANNELS)
     project = contained(channel / 'projects' / episode, channel)
-    if not SKILL.is_file() or (not data.get('shared_batch') and (
+    if not SKILL.is_file() or (not data.get('shared_batch') and not data.get('soft_fail_ai') and (
             not (channel / 'channel_profile.md').is_file() or not ai_providers.chain('analyze'))):
         raise ValueError('Channel profile, production skill or an enabled AI provider (ai_providers.json) is missing')
     manifest_path = project / 'working/project_manifest.json'
@@ -148,7 +148,8 @@ def intake(data):
         library_source = str(source)
     source_thumb = source_fetch.thumbnail_of(library_source or source)
     source_info = source_fetch.info_of(library_source or source)
-    context = {'shared_batch': bool(data.get('shared_batch')), 'drive_folder': data.get('drive_folder', ''),
+    context = {'shared_batch': bool(data.get('shared_batch')), 'soft_fail_ai': bool(data.get('soft_fail_ai')),
+               'drive_folder': data.get('drive_folder', ''),
                'batch_id': data.get('batch_id'), 'share_count': data.get('share_count', 1),
                'run_id': run_id, 'channel': slot, 'channel_key': selected['channel_key'],
                'channel_name': selected['name'], 'registry_version': selected['registry_version'],
@@ -270,11 +271,15 @@ def finalize(context):
     source_info = Path(context.get('source_info') or '')
     if source_info.is_file():
         outputs[source_info] = project / f'{basename}_source_info.txt'
-    if context.get('shared_batch'):
-        if not source_info.is_file() or not source_thumbnail.is_file():
-            raise ValueError('Thiếu dữ liệu gốc để đóng ZIP')
+    if context.get('shared_batch') or context.get('soft_fail_ai'):
+        if not (work / 'audio.mp3').is_file() or not (work / 'final.srt').is_file():
+            raise ValueError('Thiếu file MP3 hoặc SRT bắt buộc để đóng ZIP')
         for name in packaging.ASSETS:
             asset = work / name
+            if context.get('soft_fail_ai') and name in ('title.txt', 'description.txt', 'tags.txt', 'thumbnail.jpg'):
+                if not asset.is_file() or not asset.stat().st_size:
+                    context.setdefault('package_missing', []).append(name)
+                    continue
             if not asset.is_file() or not asset.stat().st_size:
                 raise ValueError(f'Thiếu file xuất bản {name}')
             dest = {'audio.mp3': f'{basename}.mp3', 'final.srt': f'{basename}.srt'}.get(name, f'{basename}_{name}')
@@ -421,7 +426,7 @@ def ai_json(run_id, stage, budget, context, prompt, schema):
     schema_path.write_text(json.dumps(schema), encoding='utf-8')
     (work / f'{budget}-instructions.txt').write_text(prompt, encoding='utf-8')
     spec = {'cwd': work, 'schema': schema_path, 'answer': answer_path,
-            'codex_only': bool(context.get('shared_batch'))}
+            'codex_only': bool(context.get('shared_batch') or context.get('soft_fail_ai'))}
     if budget == 'package':
         spec['image'] = context['source_thumbnail']
     run_bounded(spec, prompt, budget, work, work / f'{stage}.log',
@@ -502,19 +507,41 @@ def run_stage(run_id, stage):
         update_stage(run_id, stage, status='running', started_at=now(), log=str(log), message='Starting')
         message = ''
         if stage == 'analyze':
-            plan = analyze(context, log)
-            message = (f"Cắt cue {plan['story_cues']['start']}-{plan['story_cues']['end']}, "
-                       f"{len(plan['scene_beats'])} đoạn, giữ {sum(k['end'] - k['start'] for k in plan['keep_ranges']):.0f}s")
+            if not (work / 'source_transcript.json').is_file():
+                run_media(run_id, stage, context, 'transcribe', log)
+            brief = episode_brief.build(context)
+            try:
+                answer = ai_json(run_id, stage, 'analyze', context,
+                                 episode_brief.analyze_prompt(context, brief), episode_brief.ANALYZE_SCHEMA)
+            except Exception as exc:
+                if not (context.get('shared_batch') or context.get('soft_fail_ai')):
+                    raise
+                update_stage(run_id, stage, status='running',
+                             message='Codex phân tích lỗi; dùng toàn bộ transcript và nguồn gốc')
+                context['analysis_fallback'] = str(exc)[:1000]
+                write(work / 'context.json', context)
+                plan = episode_brief.fallback_plan(context, brief)
+                run_media(run_id, stage, context, 'prepare', log)
+                message = 'Codex phân tích lỗi; dùng phương án cắt an toàn, giữ toàn bộ lời kể'
+            else:
+                plan = episode_brief.apply_analysis(context, answer)
+                message = (f"Cắt cue {plan['story_cues']['start']}-{plan['story_cues']['end']}, "
+                           f"{len(plan['scene_beats'])} đoạn, giữ {sum(k['end'] - k['start'] for k in plan['keep_ranges']):.0f}s")
+                run_media(run_id, stage, context, 'prepare', log)
         elif stage == 'footage':
             update_stage(run_id, stage, message='Chọn footage bằng code theo tag và bộ xếp lịch (không gọi AI)')
             report = footage_select.select(context)
             record_selection(context)
             message = f"{len(report['scenes'])} cảnh từ kho chung gồm {report['library_clips']} clip"
         elif stage == 'produce':
-            if context.get('shared_batch'):
-                update_stage(run_id, stage, message='Codex CLI tạo tiêu đề, mô tả và thiết kế thumbnail')
-                answer = ai_json(run_id, stage, 'package', context, packaging.prompt(context), packaging.SCHEMA)
-                packaging.publish(context, answer)
+            if context.get('shared_batch') or context.get('soft_fail_ai'):
+                try:
+                    update_stage(run_id, stage, message='Codex CLI tạo tiêu đề, mô tả và thiết kế thumbnail')
+                    answer = ai_json(run_id, stage, 'package', context, packaging.prompt(context), packaging.SCHEMA)
+                    packaging.publish(context, answer)
+                except Exception as exc:
+                    context['package_fallback'] = str(exc)[:1000]
+                    write(work / 'context.json', context)
             packaging.template(context)
             run_media(run_id, stage, context, 'render', log)
             message = 'Render hoàn tất'
@@ -532,12 +559,19 @@ def run_stage(run_id, stage):
             # Different videos can finish together; serialize shared history/archive writes.
             with FINALIZE_LOCK:
                 delivery = finalize(context)
-            if context.get('shared_batch') or episode_zip.requested(run_id):
+            if context.get('shared_batch') or context.get('soft_fail_ai') or episode_zip.requested(run_id):
+                project = Path(context['project'])
+                files = list(project.glob('Kenh*_Video*.mp4')) + list(project.glob('Kenh*_Video*.mp3')) + list(project.glob('Kenh*_Video*.srt'))
+                files += [project / f"{Path(delivery['files'][0]).stem}_{name}"
+                          for name in ('title.txt', 'description.txt', 'tags.txt', 'thumbnail.jpg')]
+                delivery['files'] = [str(p) for p in files if p.is_file() and p.stat().st_size]
                 update_stage(run_id, stage, message='Đang đóng gói và kiểm tra ZIP')
                 target = episode_zip.pack(context['project'], delivery['files'])
                 record = STATE / 'delivered' / run_id / 'delivery.json'
                 delivery['files'] = [str(target)]
                 write(record, delivery)
+                if context.get('package_fallback') or context.get('package_missing'):
+                    message += '; thiếu metadata hoặc thumbnail AI, xem PACKAGE_FALLBACK.txt trong ZIP'
                 message += f'; đã đóng gói {target.name}'
                 if context.get('drive_folder'):
                     update_stage(run_id, stage, message='Đang tải ZIP lên Google Drive', delivery=delivery)

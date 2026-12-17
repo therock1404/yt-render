@@ -250,6 +250,35 @@ def apply_analysis(context, answer):
     return plan
 
 
+def fallback_plan(context, brief):
+    """Keep the complete source when AI cut analysis fails. Do not guess intro/outro boundaries."""
+    items = cues(Path(context['work']))
+    if len(items) < 2:
+        raise ValueError('Transcript lacks enough cues for a safe fallback render')
+    duration = float(context['source_duration'])
+    keep = {'start': 0.0, 'end': round(duration, 3), 'reason': 'full source retained because AI cut analysis failed'}
+    beats = [{'id': b['id'], 'start': round(b['start'], 3), 'end': round(b['end'], 3),
+              'summary': b['text'][:160], 'stock_keywords': [str(k) for k in b.get('stock_keywords', [])[:7]]}
+             for b in brief['beats'] if b['end'] > b['start']]
+    if not beats:
+        beats = [{'id': 0, 'start': 0.0, 'end': duration,
+                  'summary': 'Illustrative coverage for the complete source narration',
+                  'stock_keywords': list(brief.get('stock_tags', [])[:7])}]
+    beats[0]['start'] = 0.0
+    for left, right in zip(beats, beats[1:]):
+        right['start'] = left['end']
+    beats[-1]['end'] = round(duration, 3)
+    plan = {'title': brief['episode'], 'synopsis': 'Full source retained because AI story analysis failed.',
+            'story_facts': {}, 'output_basename': brief['output_prefix'], 'thumbnail_hook': '',
+            'keep_ranges': [keep], 'removed_ranges': [],
+            'expected_last_story_line': items[-2]['text'] + ' ' + items[-1]['text'],
+            'story_cues': {'start': items[0]['i'], 'end': items[-1]['i']},
+            'scene_beats': beats,
+            'story_and_uncertainty': 'Full source retained without AI intro/outro detection.'}
+    _write(Path(context['work']) / 'content_plan.json', plan)
+    return plan
+
+
 ANALYZE_SCHEMA = {
     'type': 'object', 'additionalProperties': False,
     'required': ['status', 'message', 'issues', 'story_start_cue', 'story_end_cue', 'removed_middle',

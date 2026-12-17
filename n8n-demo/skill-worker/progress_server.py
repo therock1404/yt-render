@@ -139,15 +139,19 @@ class Handler(BaseHTTPRequestHandler):
                 batch_id = hashlib.sha256(execution.encode()).hexdigest()[:24]
                 if execution and batch_id in QUEUE.data['batches']:
                     return self.reply(200, QUEUE.batch(batch_id))
-                codex = ai_providers.load_config()['providers']['codex']
-                if not ai_providers.executable(codex):
-                    raise ValueError('Cần cài Codex CLI và đăng nhập trước khi sản xuất')
                 with QUEUE.lock:
                     existing = reserved_sources(execution)
                 jobs = production_form.shared_batch(body, existing)  # slow: scans YouTube, no lock held
                 with QUEUE.lock:
                     production_form.assign_episodes(jobs, QUEUE.data['jobs'])
-                    return self.reply(200, QUEUE.enqueue_batch(jobs, execution, 5, body, ['codex']))
+                    for job in jobs:
+                        job['soft_fail_ai'] = True
+                    codex = ai_providers.load_config()['providers']['codex']
+                    if ai_providers.executable(codex):
+                        ai_order = ['codex']
+                    else:
+                        ai_order = []  # Metadata generation may fail; video production can continue.
+                    return self.reply(200, QUEUE.enqueue_batch(jobs, execution, 5, body, ai_order))
             fetch = re.fullmatch(r'/queue/tickets/([a-f0-9]{24})/fetch', self.path)
             if fetch:
                 return self.reply(200, FETCH.start(fetch[1]))

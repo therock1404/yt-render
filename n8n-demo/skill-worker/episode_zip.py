@@ -57,6 +57,21 @@ def pack(project, files):
         notes = project / 'footage' / name
         if notes.is_file():
             members[name] = notes
+    required = ('*_title.txt', '*_description.txt', '*_tags.txt', '*_thumbnail.jpg')
+    missing = sorted(name for name in required if not any(project.glob(name)))
+    run_context = next((p for p in (project / 'working').glob('automation/*/context.json')), None)
+    context = json.loads(run_context.read_text(encoding='utf-8-sig')) if run_context else {}
+    missing.extend(context.get('package_missing', []))
+    missing = sorted(set(missing))
+    if missing:
+        report = project / 'PACKAGE_FALLBACK.txt'
+        reasons = [context[k] for k in ('analysis_fallback', 'package_fallback') if context.get(k)]
+        report.write_text('Optional AI artifacts were unavailable. Missing files: '
+                          + ', '.join(missing) + '\n'
+                          + ('Reasons: ' + ' | '.join(reasons) + '\n' if reasons else '')
+                          + 'The MP4, audio, and subtitles are included separately.\n',
+                          encoding='utf-8')
+        members[report.name] = report
     target = project / (video.stem + '.zip')
     temp = target.with_name(target.name + '.partial')
     if target.exists():
@@ -72,7 +87,9 @@ def pack(project, files):
     for path in list(project.iterdir()):
         if path == target:
             continue
-        if path.is_dir() and path.name in ('working', 'footage', 'inputs', 'deliverables'):
+        if path == project / 'PACKAGE_FALLBACK.txt' and path not in files:
+            path.unlink()
+        elif path.is_dir() and path.name in ('working', 'footage', 'inputs', 'deliverables'):
             shutil.rmtree(path)
         elif path in files:
             path.unlink()

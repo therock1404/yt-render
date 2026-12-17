@@ -1517,7 +1517,7 @@
       "main": [
         [
           {
-            "node": "Dừng vì lỗi bước 1",
+            "node": "Tiến độ 1",
             "type": "main",
             "index": 0
           }
@@ -1528,7 +1528,7 @@
       "main": [
         [
           {
-            "node": "Dừng vì lỗi bước 2",
+            "node": "Tiến độ 2",
             "type": "main",
             "index": 0
           }

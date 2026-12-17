@@ -65,8 +65,23 @@ def publish(context, answer):
     lines = answer['hook_lines']
     if not 1 <= len(title) <= 100 or not 1 <= len(description) <= 5000 or title == description:
         raise ValueError('Tiêu đề hoặc mô tả do Codex tạo không hợp lệ')
-    if not 2 <= len(lines) <= 4 or not all(0 < len(line.strip()) <= 16 and len(line.splitlines()) == 1 for line in lines):
-        raise ValueError('Chữ thumbnail không vừa khung')
+    if not 2 <= len(lines) <= 4:
+        raise ValueError('Thumbnail cần từ 2 đến 4 dòng chữ')
+    normalized = []
+    for line in lines:
+        text = ' '.join(str(line).split()).strip()
+        if not text:
+            raise ValueError('Dòng chữ thumbnail bị rỗng')
+        while len(text) > 16:
+            split = max((i for i, char in enumerate(text[:17]) if char == ' '), default=-1)
+            if split <= 0:
+                raise ValueError('Một từ trong hook thumbnail vượt quá 16 ký tự')
+            normalized.append(text[:split])
+            text = text[split + 1:].lstrip()
+        normalized.append(text)
+    if len(normalized) > 4:
+        raise ValueError('Hook quá dài sau khi ngắt dòng, yêu cầu Codex viết ngắn hơn')
+    answer['hook_lines'] = normalized
     image = portrait(work, answer)
     (work / 'tags.txt').write_text(', '.join(tags), encoding='utf-8')
     (work / 'title.txt').write_text(title, encoding='utf-8')

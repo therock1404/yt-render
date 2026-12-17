@@ -207,6 +207,8 @@ class ProductionQueue:
         request = {k: str(payload.get(k, '')).strip() for k in ('channel_key', 'episode', 'source_file', 'revision')}
         if payload.get('shared_batch'):
             request.update({k: payload[k] for k in ('shared_batch','source_url','drive_folder','video_id')})
+        if payload.get('soft_fail_ai'):
+            request['soft_fail_ai'] = True
         request.update(revision=request['revision'] or '1', request_source=payload.get('request_source', 'manual'), confirm_start=True)
         if not request['channel_key'] or not re.fullmatch(r'Video\d{2,4}', request['episode']) or not re.fullmatch(r'[a-zA-Z0-9_-]{1,30}', request['revision']):
             raise QueueError('Choose channel and episode before queue admission', 400)
@@ -297,6 +299,13 @@ class ProductionQueue:
             job = next((j for j in self.data['jobs'] if j['ticket_id'] == ticket), None)
             if not job:
                 raise QueueError('Queue ticket not found', 404)
+            if job.get('request', {}).get('soft_fail_ai') and not job.get('run_id'):
+                job.update(soft_error=str(error)[:2000], warning=str(error)[:2000])
+                if job['status'] == 'queued' and len(self.data['active']) < self.data['limit']:
+                    job.update(status='admitted', admitted_at=time.time())
+                    self.data['active'].append(ticket)
+                self.save()
+                return self.view(job)
             job.update(orchestrator_error=str(error)[:2000], error=str(error)[:2000])
             if not job.get('run_id'):
                 job.update(status='failed', finished_at=time.time())
