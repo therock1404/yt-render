@@ -245,7 +245,7 @@ def update_stage(run_id, stage, **fields):
         write(STATE / f'{run_id}.json', run)
 
 
-def finalize(context):
+def finalize(context, *, require_sources=False):
     work, project = Path(context['work']), Path(context['project'])
     qc = read(work / 'editorial_qc.json')
     if not qc.get('passed') or qc.get('issues') or any(qc.get('checks', {}).get(k) is not True for k in QC_KEYS):
@@ -269,6 +269,10 @@ def finalize(context):
     if source_thumbnail.is_file():
         outputs[source_thumbnail] = project / f'{basename}_source_thumbnail.jpg'
     source_info = Path(context.get('source_info') or '')
+    if require_sources:
+        for label, path in (('source_thumbnail.jpg', source_thumbnail), ('source_info.txt', source_info)):
+            if not path.is_file() or not path.stat().st_size:
+                raise ValueError(f'Không thể đóng ZIP vì thiếu hoặc rỗng file gốc {label}')
     if source_info.is_file():
         outputs[source_info] = project / f'{basename}_source_info.txt'
     if context.get('shared_batch') or context.get('soft_fail_ai'):
@@ -276,7 +280,7 @@ def finalize(context):
             raise ValueError('Thiếu file MP3 hoặc SRT bắt buộc để đóng ZIP')
         for name in packaging.ASSETS:
             asset = work / name
-            if context.get('soft_fail_ai') and name in ('title.txt', 'description.txt', 'tags.txt', 'thumbnail.jpg'):
+            if name in ('title.txt', 'description.txt', 'tags.txt', 'thumbnail.jpg'):
                 if not asset.is_file() or not asset.stat().st_size:
                     context.setdefault('package_missing', []).append(name)
                     continue
@@ -557,14 +561,10 @@ def run_stage(run_id, stage):
         delivery = None
         if stage == 'qc':
             # Different videos can finish together; serialize shared history/archive writes.
+            zip_requested = context.get('shared_batch') or context.get('soft_fail_ai') or episode_zip.requested(run_id)
             with FINALIZE_LOCK:
-                delivery = finalize(context)
-            if context.get('shared_batch') or context.get('soft_fail_ai') or episode_zip.requested(run_id):
-                project = Path(context['project'])
-                files = list(project.glob('Kenh*_Video*.mp4')) + list(project.glob('Kenh*_Video*.mp3')) + list(project.glob('Kenh*_Video*.srt'))
-                files += [project / f"{Path(delivery['files'][0]).stem}_{name}"
-                          for name in ('title.txt', 'description.txt', 'tags.txt', 'thumbnail.jpg')]
-                delivery['files'] = [str(p) for p in files if p.is_file() and p.stat().st_size]
+                delivery = finalize(context, require_sources=zip_requested)
+            if zip_requested:
                 update_stage(run_id, stage, message='Đang đóng gói và kiểm tra ZIP')
                 target = episode_zip.pack(context['project'], delivery['files'])
                 record = STATE / 'delivered' / run_id / 'delivery.json'

@@ -57,8 +57,8 @@ def pack(project, files):
         notes = project / 'footage' / name
         if notes.is_file():
             members[name] = notes
-    required = ('*_title.txt', '*_description.txt', '*_tags.txt', '*_thumbnail.jpg')
-    missing = sorted(name for name in required if not any(project.glob(name)))
+    optional = ('title.txt', 'description.txt', 'tags.txt', 'thumbnail.jpg')
+    missing = [name for name in optional if f'{video.stem}_{name}' not in members]
     run_context = next((p for p in (project / 'working').glob('automation/*/context.json')), None)
     context = json.loads(run_context.read_text(encoding='utf-8-sig')) if run_context else {}
     missing.extend(context.get('package_missing', []))
