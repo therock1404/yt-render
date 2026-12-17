@@ -88,7 +88,8 @@ def intake(data):
         raise ValueError('revision must contain letters, numbers, underscores or hyphens')
     channel = contained(Path(selected['folder_path']), CHANNELS)
     project = contained(channel / 'projects' / episode, channel)
-    if (not data.get('shared_batch') and not (channel / 'channel_profile.md').is_file()) or not SKILL.is_file() or not ai_providers.chain('analyze'):
+    if not SKILL.is_file() or (not data.get('shared_batch') and (
+            not (channel / 'channel_profile.md').is_file() or not ai_providers.chain('analyze'))):
         raise ValueError('Channel profile, production skill or an enabled AI provider (ai_providers.json) is missing')
     manifest_path = project / 'working/project_manifest.json'
     manifest = read(manifest_path) if manifest_path.is_file() else {}
@@ -111,7 +112,7 @@ def intake(data):
     if not source.is_file() or source.suffix.lower() not in ('.mp4', '.mkv', '.mov', '.mp3', '.wav', '.m4a'):
         raise ValueError('Provide an existing source_file in this channel source_library, or an episode inputs/story_source.mp4')
     sha = digest(source)
-    source_id = manifest.get('source_id') or source.stem.split('__')[0]
+    source_id = data.get('video_id') or manifest.get('source_id') or source_fetch.video_id_of(source) or source.stem.split('__')[0]
     history = CHANNELS / 'source-download-history.csv'
     rows = list(csv.DictReader(history.open(encoding='utf-8-sig', newline=''))) if history.is_file() else []
     matching = [r for r in rows if r.get('sha256', '').lower() == sha and r.get('channel_slot') == f'kênh {slot}']
@@ -267,6 +268,14 @@ def finalize(context):
     source_info = Path(context.get('source_info') or '')
     if source_info.is_file():
         outputs[source_info] = project / f'{basename}_source_info.txt'
+    if context.get('shared_batch'):
+        if not source_info.is_file() or not source_thumbnail.is_file():
+            raise ValueError('Thiếu dữ liệu gốc để đóng ZIP')
+        for name in packaging.ASSETS:
+            asset = work / name
+            if not asset.is_file() or not asset.stat().st_size:
+                raise ValueError(f'Thiếu file xuất bản {name}')
+            outputs[asset] = project / f'{basename}_{name}'
     for source, dest in outputs.items():
         dest.parent.mkdir(parents=True, exist_ok=True)
         if dest.exists() and source.suffix == '.mp4' and digest(dest) != digest(source):
@@ -297,7 +306,9 @@ def finalize(context):
                 with history.open(encoding='utf-8-sig', newline='') as f:
                     reader = csv.DictReader(f)
                     columns, rows = reader.fieldnames, list(reader)
-                matches = [r for r in rows if r.get('sha256', '').lower() == context['source_sha256'] and r.get('channel_slot') == f"kênh {context['channel']}"]
+                matches = [r for r in rows if r.get('sha256', '').lower() == context['source_sha256']
+                           and r.get('channel_slot') == f"kênh {context['channel']}"
+                           and (not context.get('shared_batch') or r.get('video_id') == context['source_id'])]
                 if not matches:
                     raise ValueError('Source history match missing; cleanup refused')
                 for row in matches:
@@ -406,7 +417,10 @@ def ai_json(run_id, stage, budget, context, prompt, schema):
     answer_path, schema_path = work / f'{budget}-response.json', work / f'{budget}-schema.json'
     schema_path.write_text(json.dumps(schema), encoding='utf-8')
     (work / f'{budget}-instructions.txt').write_text(prompt, encoding='utf-8')
-    spec = {'cwd': work, 'schema': schema_path, 'answer': answer_path}
+    spec = {'cwd': work, 'schema': schema_path, 'answer': answer_path,
+            'codex_only': bool(context.get('shared_batch'))}
+    if budget == 'package':
+        spec['image'] = context['source_thumbnail']
     run_bounded(spec, prompt, budget, work, work / f'{stage}.log',
                 lambda pid: update_stage(run_id, stage, ai_pid=pid, process_pid=pid),
                 lambda name: update_stage(run_id, stage, ai_provider=name, message=f'AI ({name}): {budget}'))
@@ -449,6 +463,10 @@ def run_stage(run_id, stage):
             record_selection(context)
             message = f"{len(report['scenes'])} cảnh từ kho chung gồm {report['library_clips']} clip"
         elif stage == 'produce':
+            if context.get('shared_batch'):
+                update_stage(run_id, stage, message='Codex CLI tạo tiêu đề, mô tả và thiết kế thumbnail')
+                answer = ai_json(run_id, stage, 'package', context, packaging.prompt(context), packaging.SCHEMA)
+                packaging.publish(context, answer)
             packaging.template(context)
             run_media(run_id, stage, context, 'render', log)
             message = 'Render hoàn tất'

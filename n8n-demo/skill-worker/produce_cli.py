@@ -102,7 +102,7 @@ def main():
         subprocess.run(['powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', str(setup)], check=True)
     execution = 'cli-' + uuid.uuid4().hex
     batch_id = hashlib.sha256(execution.encode()).hexdigest()[:24]
-    print(f'Đang tìm {int(count) * PER_CHANNEL} nguồn. Tiếp tục nếu mất kết nối bằng .\\produce.cmd --resume {batch_id}')
+    print(f'Đang lập lịch {int(count) * PER_CHANNEL} video, dùng chung nguồn giữa các kênh. Tiếp tục nếu mất kết nối bằng .\\produce.cmd --resume {batch_id}')
     batch = request('/queue/batches', dict(execution_id=execution, channel_count=count,
                     source_url=SOURCE, video_count=PER_CHANNEL, drive_url=drive), timeout=480)
     return follow(batch)

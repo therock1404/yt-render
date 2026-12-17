@@ -116,9 +116,13 @@ WEB_STAGES = {'stock_search'}  # stages that need live web search (Gemini has go
 def command(name, spec, exe, cwd, schema, answer, thinking):
     model = spec.get('model')
     if name == 'codex':
+        readonly = spec.get('codex_only', False)
         args = [exe, 'exec', '--ignore-user-config', '--skip-git-repo-check', '--ephemeral',
-                '--sandbox', 'danger-full-access', '-c', 'approval_policy="never"', '-c', 'web_search="live"',
+                '--sandbox', 'read-only' if readonly else 'danger-full-access', '-c', 'approval_policy="never"',
+                '-c', 'web_search="disabled"' if readonly else 'web_search="live"',
                 '-C', str(cwd), '--json', '--output-schema', str(schema), '--output-last-message', str(answer)]
+        if readonly and spec.get('image'):
+            args += ['--image', str(spec['image'])]
         if model:
             args += ['--model', model]
         return args + ['-c', f'model_reasoning_effort="{thinking}"', '-']
@@ -213,12 +217,15 @@ def write_answer(name, events, answer):
 
 
 def run_agent(stage, prompt, *, cwd, schema, answer, log, thinking, ai_seconds, tool_calls,
-              command_seconds=7200, on_start=lambda pid: None, on_provider=lambda name: None, order=None):
+              command_seconds=7200, on_start=lambda pid: None, on_provider=lambda name: None, order=None,
+              image=None, codex_only=False):
     """Run the stage on the first available provider. Returns a result dict for the caller's ledger.
 
     Raises ProviderUnavailable only when every provider in the chain was unavailable.
     """
     config, skipped = load_config(), []
+    if codex_only:
+        order = ['codex']
     names = [n for n in order if n in config['providers']] if order else chain(stage, config)
     if not names:
         raise ProviderUnavailable('Chưa bật AI provider nào trong ai_providers.json')
@@ -240,7 +247,7 @@ def run_agent(stage, prompt, *, cwd, schema, answer, log, thinking, ai_seconds, 
                 if not exe:
                     raise ProviderUnavailable(f'{name}: không tìm thấy lệnh {spec["command"]}')
                 env = environment(name, spec)
-                args = command(name, spec, exe, cwd, schema, answer, thinking)
+                args = command(name, dict(spec, codex_only=codex_only, image=image), exe, cwd, schema, answer, thinking)
             except ProviderUnavailable as exc:
                 skipped.append(str(exc))
                 continue

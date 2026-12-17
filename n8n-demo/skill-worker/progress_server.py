@@ -11,7 +11,7 @@ from urllib.parse import urlparse, parse_qs
 from progress import summarize
 from production_queue import ProductionQueue, QueueError
 import production_form
-from source_fetch import SourceFetch
+from source_fetch import SourceFetch, video_id_of
 import channel_create
 import ai_providers
 
@@ -28,15 +28,17 @@ def load_run(run_id):
 def reserved_sources(execution=None):
     QUEUE.sync()
     with QUEUE.lock:
-        reserved = []
+        reserved = set()
         for job in QUEUE.data['jobs']:
-            if job['status'] in QUEUE.terminal or (execution and job.get('execution_id') == execution):
+            if job['status'] in ('failed', 'cancelled') or (execution and job.get('execution_id') == execution):
                 continue
-            source = job['request'].get('source_file')
-            if not source and job.get('run_id'):
+            request = job['request']
+            source = request.get('source_file')
+            if not source and not request.get('video_id') and job.get('run_id') and job['status'] != 'succeeded':
                 source = load_run(job['run_id']).get('source')
-            if source:
-                reserved.append(source)
+            vid = request.get('video_id') or video_id_of(source or '')
+            if vid:
+                reserved.add((request['channel_key'], vid))
         return reserved
 
 
@@ -137,12 +139,15 @@ class Handler(BaseHTTPRequestHandler):
                 batch_id = hashlib.sha256(execution.encode()).hexdigest()[:24]
                 if execution and batch_id in QUEUE.data['batches']:
                     return self.reply(200, QUEUE.batch(batch_id))
+                codex = ai_providers.load_config()['providers']['codex']
+                if not ai_providers.executable(codex):
+                    raise ValueError('Cần cài Codex CLI và đăng nhập trước khi sản xuất')
                 with QUEUE.lock:
                     existing = reserved_sources(execution)
                 jobs = production_form.shared_batch(body, existing)  # slow: scans YouTube, no lock held
                 with QUEUE.lock:
                     production_form.assign_episodes(jobs, QUEUE.data['jobs'])
-                    return self.reply(200, QUEUE.enqueue_batch(jobs, execution, 5, body, ai_providers.choose([])))
+                    return self.reply(200, QUEUE.enqueue_batch(jobs, execution, 5, body, ['codex']))
             fetch = re.fullmatch(r'/queue/tickets/([a-f0-9]{24})/fetch', self.path)
             if fetch:
                 return self.reply(200, FETCH.start(fetch[1]))

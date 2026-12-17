@@ -8,14 +8,18 @@ Từ thư mục gốc repo, chạy một lệnh trong CMD hoặc PowerShell.
 
 Nhập số kênh và URL thư mục Google Drive. Để trống URL nếu muốn giữ ZIP tại máy. Lần đầu dùng Drive, chương trình cài rclone nếu thiếu và mở trình duyệt để kết nối tài khoản Google với tên `gdrive`. Tài khoản cần quyền ghi vào thư mục đích.
 
-Mỗi kênh nhận 100 video từ [Chuyện đêm khuya](https://www.youtube.com/@Chuyendemkhuya-g6h). Ví dụ nhập 2 sẽ xếp 200 video khác nhau cho kênh 1 và 2. Nếu không đủ nguồn chưa dùng, chương trình báo số lượng và dừng trước khi xếp hàng. Hai hằng số `SOURCE` và `PER_CHANNEL` nằm trong `n8n-demo/skill-worker/produce_cli.py`.
+Mỗi kênh nhận 100 video từ [Chuyện đêm khuya](https://www.youtube.com/@Chuyendemkhuya-g6h). Hai kênh mới có thể dùng chung 100 video nguồn để xuất 200 video. Mỗi kênh bỏ qua các ID đã render hoặc đang xếp hàng của chính mình. Nếu một kênh thiếu nguồn, chương trình báo số lượng và dừng trước khi xếp hàng. Hai hằng số `SOURCE` và `PER_CHANNEL` nằm trong `n8n-demo/skill-worker/produce_cli.py`.
+
+Đặt các thư viện trên cùng ổ NTFS. Worker tải một lần cho các tác vụ cùng ID, tạo hard link cho cả kênh đang chờ và gỡ đường dẫn của từng kênh sau QC. Khi mọi đường dẫn đã được gỡ, kênh mới ở đợt sau có thể cần tải lại nguồn.
+
+Mỗi ZIP chứa MP4, `*_title.txt`, `*_description.txt` và `*_thumbnail.jpg` 1280 × 720 để đăng, kèm `*_source_info.txt` và `*_source_thumbnail.jpg` gốc để đối chiếu. Codex CLI nhận thông tin, ảnh nguồn và dữ liệu câu chuyện để viết nội dung và chọn bố cục, vùng ảnh, màu sắc, chữ. Worker dựng JPG theo thiết kế đó.
 
 Lệnh khởi động các worker Python cục bộ và điều phối tối đa 5 tác vụ. Giữ cửa sổ lệnh mở. Nếu bị ngắt, dùng `.\produce.cmd --resume <mã-đợt>` với mã đã in trên màn hình. Mỗi tập có một ZIP trong `List_channel/kênh N/projects/VideoNN`. Khi chọn Drive, worker chỉ xóa ZIP local sau khi kiểm tra bản trên Drive. Nếu tải lên lỗi, giữ ZIP để xử lý tiếp.
 
 ## Chuẩn bị trên máy mới
 
 - Sao chép kho nền đã duyệt gồm clip, `stock_catalog.json` và bằng chứng license vào `List_channel/kênh 1/assets/reusable_backgrounds/stock`. Tất cả kênh dùng chung kho này.
-- Cài và xác thực ít nhất một CLI AI theo `n8n-demo/skill-worker/ai_providers.example.json`. Cấu hình riêng trong `ai_providers.json`.
+- Cài và đăng nhập Codex CLI. Luồng này dùng cố định Codex cho phân tích và bộ xuất bản, kể cả khi thứ tự mặc định trong `ai_providers.json` chọn dịch vụ khác.
 - Nếu chuyển máy, mang theo lịch sử nguồn, archive, trạng thái và thư mục kênh để tránh dùng lại tập cũ.
 - Khi thiếu môi trường, lệnh tự gọi `setup.ps1` để cài Python, thư viện Studio, yt-dlp, FFmpeg và model Whisper. Chạy riêng `powershell -ExecutionPolicy Bypass -File .\setup.ps1` nếu chỉ muốn cài.
 

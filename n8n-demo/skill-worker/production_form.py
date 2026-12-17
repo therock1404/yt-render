@@ -32,7 +32,6 @@ def channels():
 def shared_batch(body, reserved):
     channels_n = positive(body.get('channel_count'), 'Số kênh')
     count = positive(body.get('video_count'), 'Số video mỗi kênh')
-    total = channels_n * count
     source = source_fetch.normalize_source(body.get('source_url'))
     drive = drive_delivery.folder_id(body.get('drive_url'))
     if drive:
@@ -42,40 +41,45 @@ def shared_batch(body, reserved):
         raise ValueError('Kho nền chung chưa có clip trong stock_catalog.json')
     entries = source_fetch.catalog(source, limit=None)
     _, rows = source_fetch.history_store.read()
-    seen = {source_fetch.video_id_of(p) for p in reserved}
-    seen.update(r['video_id'] for r in rows if r.get('processing_status') == 'rendered_and_qc_passed'
-                or r.get('download_status') == 'rendered_source_removed')
-    unused = {r['video_id']: r for r in rows if r.get('video_path') and 'user-confirmed' in r.get('rights_status','').lower()}
-    picks = []
+    used = set(reserved)
+    unused = {}
+    for row in rows:
+        key = source_fetch.slot_key(row)
+        pair = (key, row.get('video_id'))
+        if row.get('processing_status') == 'rendered_and_qc_passed' or row.get('download_status') == 'rendered_source_removed':
+            used.add(pair)
+        elif row.get('video_path') and 'user-confirmed' in row.get('rights_status', '').lower():
+            unused[pair] = Path(row['video_path'])
+    catalog = {}
     for entry in entries:
         vid = entry.get('id', '')
-        if not source_fetch.VIDEO_ID.fullmatch(vid or '') or vid in seen:
+        if not source_fetch.VIDEO_ID.fullmatch(vid or '') or vid in catalog:
             continue
         if entry.get('live_status') in ('is_live','is_upcoming','post_live') or entry.get('availability') not in (None,'public','unlisted'):
             continue
-        seen.add(vid)
-        picks.append(entry)
-        if len(picks) == total:
-            break
-    if len(picks) < total:
-        raise ValueError(f'Chỉ có {len(picks)}/{total} video nguồn chưa dùng. Chưa xếp hàng.')
+        catalog[vid] = entry
+    picks = {}
+    for slot in range(1, channels_n + 1):
+        key = f'kenh-{slot}'
+        picks[key] = []
+        for vid in catalog:
+            if (key, vid) not in used:
+                picks[key].append(vid)
+                if len(picks[key]) == count:
+                    break
+        if len(picks[key]) < count:
+            raise ValueError(f'{key} chỉ có {len(picks[key])}/{count} nguồn chưa dùng. Chưa xếp hàng.')
     jobs = []
-    slots = {}
-    for index, entry in enumerate(picks):
-        key = f'kenh-{index % channels_n + 1}'
-        job = dict(channel_key=key, request_source='form', shared_batch=True, source_url=source,
-                   drive_folder=drive, video_id=entry['id'])
-        if key not in slots:
-            slots[key] = source_fetch.batch_channel(job)
-        channel = slots[key]
-        path = source_fetch.library_path(channel['folder_path'], channel['source_handle'], entry['id'], entry.get('title'))
-        old = unused.get(entry['id'])
-        if old and old.get('channel_key') == key:
-            previous = Path(old['video_path'])
-            if previous.parent == path.parent and previous.is_file() and source_fetch.video_id_of(previous) == entry['id']:
+    slots = {key: source_fetch.batch_channel(dict(channel_key=key, source_url=source)) for key in picks}
+    for index in range(count):
+        for key, channel in slots.items():
+            vid = picks[key][index]
+            path = source_fetch.library_path(channel['folder_path'], channel['source_handle'], vid, catalog[vid].get('title'))
+            previous = unused.get((key, vid))
+            if previous and previous.parent == path.parent and previous.is_file() and source_fetch.video_id_of(previous) == vid:
                 path = previous
-        job['source_file'] = str(path)
-        jobs.append(job)
+            jobs.append(dict(channel_key=key, request_source='form', shared_batch=True, source_url=source,
+                             drive_folder=drive, video_id=vid, source_file=str(path)))
     return jobs
 
 

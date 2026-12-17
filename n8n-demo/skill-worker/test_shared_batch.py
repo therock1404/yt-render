@@ -6,10 +6,11 @@ from pathlib import Path
 from unittest.mock import patch
 
 import drive_delivery
+import packaging
 import production_form as form
 import server
 import source_fetch
-from production_queue import ProductionQueue
+from production_queue import ProductionQueue, QueueError
 
 
 class SharedBatch(unittest.TestCase):
@@ -21,8 +22,9 @@ class SharedBatch(unittest.TestCase):
         patch.object(source_fetch, 'BASE', self.base).start()
         patch.object(form, 'STATE', self.base / 'state').start()
         patch.object(form.channel_registry, 'resolve', side_effect=AssertionError('Registry used')).start()
-        patch.object(source_fetch.history_store, 'read', return_value=([], [
-            {'video_id': '00000000000', 'processing_status': 'rendered_and_qc_passed'}])).start()
+        self.rows = [{'channel_slot': 'kênh 1', 'channel_key': 'kenh-1-legacy',
+                      'video_id': '00000000000', 'processing_status': 'rendered_and_qc_passed'}]
+        patch.object(source_fetch.history_store, 'read', return_value=([], self.rows)).start()
         patch('footage_select.library', return_value=[{}]).start()
         self.catalog = patch.object(source_fetch, 'catalog', return_value=[
             {'id': f'{i:011d}'} for i in range(252)]).start()
@@ -31,9 +33,11 @@ class SharedBatch(unittest.TestCase):
     def test_large_queue(self):
         existing = self.base / 'List_channel/kênh 1/projects/Video07'
         existing.mkdir(parents=True)
-        jobs = form.shared_batch(self.body, ['00000000001__reserved.mp4'])
+        jobs = form.shared_batch(self.body, {('kenh-1', '00000000001')})
         self.catalog.assert_called_once_with('https://www.youtube.com/@test', limit=None)
-        self.assertEqual(len(set(j['video_id'] for j in jobs)), 250)
+        self.assertEqual(len(set(j['video_id'] for j in jobs)), 52)
+        self.assertEqual(len(set((j['channel_key'], j['video_id']) for j in jobs)), 250)
+        self.assertEqual(jobs[1]['video_id'], '00000000000')
         self.assertEqual(jobs[0]['video_id'], '00000000002')
         form.assign_episodes(jobs, [])
         self.assertEqual(jobs[0]['episode'], 'Video08')
@@ -47,13 +51,54 @@ class SharedBatch(unittest.TestCase):
         self.assertTrue(batch['jobs'][0]['shared_batch'])
         self.assertEqual({j['channel_key'] for j in queue.snapshot()['active_jobs']},
                          {f'kenh-{n}' for n in range(1, 6)})
+        with self.assertRaises(QueueError):
+            queue.enqueue(dict(jobs[0], episode='Video99', execution_id='dup', source_file='renamed.mp4'))
+
+    def test_one_download_even_when_second_channel_waits_until_after_cleanup(self):
+        self.rows.clear()
+        jobs = form.shared_batch(dict(self.body, channel_count=2, video_count=1), [])
+        queue = ProductionQueue(self.base / 'q.json', lambda _: {}, health=lambda: {})
+        queue.enqueue_batch(form.assign_episodes(jobs, []), 'shared', 1)
+        fetch = source_fetch.SourceFetch(queue)
+        fetch.jobs = {'a': {}, 'b': {}}
+        first, second = [Path(j['source_file']) for j in jobs]
+        with patch.object(source_fetch.history_store, 'append', side_effect=self.rows.append), \
+             patch.object(source_fetch.history_store, 'archive_add'), \
+             patch.object(source_fetch, 'detail', return_value={'duration': 500, 'title': 'Story'}) as detail, \
+             patch.object(source_fetch, 'download_thumbnail', side_effect=lambda v, p: p.exists() or p.write_bytes(b'j' * 6000)), \
+             patch.object(fetch, 'command', side_effect=lambda *args: first.write_bytes(b'v' * 1200000)) as download:
+            fetch.fetch('a', jobs[0])
+            for get in (lambda p: p, source_fetch.thumbnail_of, source_fetch.info_of):
+                self.assertTrue(get(first).samefile(get(second)))
+                get(first).unlink()
+            queue.data['jobs'][0]['status'] = 'succeeded'
+            fetch.fetch('b', jobs[1])
+            download.assert_called_once()
+            detail.assert_called_once()
+            self.assertEqual([r['channel_key'] for r in self.rows], ['kenh-1', 'kenh-2'])
 
     def test_validation(self):
-        for key, value in [('video_count','1.5'), ('channel_count','0'), ('video_count','51'),
+        for key, value in [('video_count','1.5'), ('channel_count','0'), ('video_count','252'),
                            ('source_url','https://example.com/@test'), ('drive_url','https://drive.google.com/file/d/123')]:
             with self.assertRaises(ValueError):
                 form.shared_batch({**self.body, key:value}, [])
         self.assertFalse((self.base / 'List_channel').exists())
+
+    def test_package_uses_codex_and_attaches_original_thumbnail(self):
+        ctx = dict(shared_batch=True, work=str(self.base), source_thumbnail=str(self.base / 'original.jpg'))
+        answer = dict(status='completed', title='Một ngày trở về', description='Câu chuyện gia đình.',
+                      hook_lines=['Ngày ấy', 'trở về'], palette='amber', focus_x=50, focus_y=50,
+                      photo_side='left', zoom=1)
+        (self.base / 'package-response.json').write_text(json.dumps(answer), encoding='utf-8')
+        with patch.object(server, 'run_bounded') as agent, patch.object(packaging.subprocess, 'run') as render:
+            result = server.ai_json('test', 'produce', 'package', ctx, 'test', packaging.SCHEMA)
+            packaging.publish(ctx, result)
+            spec = agent.call_args.args[0]
+            self.assertTrue(spec['codex_only'])
+            self.assertEqual(spec['image'], ctx['source_thumbnail'])
+            self.assertEqual(render.call_args.args[0][-1], str(self.base / 'thumbnail.jpg'))
+            for name in ('title', 'description'):
+                self.assertEqual((self.base / (name + '.txt')).read_text(encoding='utf-8'), answer[name])
 
     def test_drive_integrity_and_local_cleanup(self):
         folder = drive_delivery.folder_id('https://drive.google.com/drive/u/0/folders/abcdefghijkl?usp=sharing')

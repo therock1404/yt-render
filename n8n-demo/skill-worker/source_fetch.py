@@ -46,8 +46,13 @@ def library_path(folder, handle, video_id, title):
 
 
 def video_id_of(path):
-    head = Path(path).name.split('__')[0]
-    return head if VIDEO_ID.fullmatch(head) else ''
+    name = Path(path).name
+    return name[:11] if VIDEO_ID.fullmatch(name[:11]) and (len(name) == 11 or name[11:13] == '__') else ''
+
+
+def slot_key(row):
+    match = re.fullmatch(r'kênh (\d+)', row.get('channel_slot') or '')
+    return 'kenh-' + match[1] if match else row.get('channel_key', '')
 
 
 def thumbnail_of(path):
@@ -187,12 +192,41 @@ def download_thumbnail(vid, target):
     return False
 
 
+def library_entry(path, key, vid):
+    """Accept only regular per-channel source paths, including not-yet-created targets."""
+    from footage_coverage import linked
+    if not re.fullmatch(r'kenh-[1-9]\d{0,3}', key or ''):
+        return False
+    root = BASE / 'List_channel'
+    library = root / f'kênh {key[5:]}' / 'assets/source_library'
+    path = Path(path)
+    if path.parent.parent != library or path.parent.name in ('.', '..') or path.suffix.lower() != '.mp4' or video_id_of(path) != vid:
+        return False
+    for folder in (root, library.parent.parent, library.parent, library, path.parent):
+        if linked(folder) or not folder.is_dir():
+            return False
+    return all(not file.exists() or (not linked(file) and file.is_file())
+               for file in (path, thumbnail_of(path), info_of(path)))
+
+
+def link_source(source, target):
+    """Give each episode its own NTFS names. Removing one name leaves all other readers intact."""
+    if source == target:
+        return
+    if target.exists() and not target.samefile(source):
+        return
+    for src, dest in ((source, target), (thumbnail_of(source), thumbnail_of(target)), (info_of(source), info_of(target))):
+        if src.is_file() and not dest.exists():
+            dest.hardlink_to(src)
+
+
 class SourceFetch:
     """Per-ticket stage 0: download the planned source video and its thumbnail inside the video's queue slot."""
 
     def __init__(self, queue):
         self.queue = queue
         self.lock = threading.RLock()
+        self.source_locks = {}
         self.jobs = {}
         with queue.lock:
             changed = False
@@ -248,6 +282,48 @@ class SourceFetch:
         return run_ytdlp(arguments, timeout)
 
     def fetch(self, ticket, request):
+        if not request.get('shared_batch'):
+            return self._fetch(ticket, request)
+        vid = request['video_id']
+        if not VIDEO_ID.fullmatch(vid):
+            raise ValueError('Mã video nguồn không hợp lệ')
+        with self.lock:
+            gate = self.source_locks.setdefault(vid, threading.Lock())
+        with gate:
+            path = Path(request['source_file'])
+            if not library_entry(path, request['channel_key'], vid):
+                raise ValueError('Đường dẫn thư viện nguồn không hợp lệ')
+            _, rows = history_store.read()
+            candidates = [r for r in rows if r.get('video_id') == vid and r.get('video_path')
+                          and 'user-confirmed' in r.get('rights_status', '').lower()]
+            if not path.exists():
+                for row in candidates:
+                    existing = Path(row['video_path'])
+                    if not library_entry(existing, slot_key(row), vid) or not existing.is_file():
+                        continue
+                    try:
+                        with existing.open('rb') as stream:
+                            if hashlib.file_digest(stream, 'sha256').hexdigest() != row.get('sha256'):
+                                continue
+                        link_source(existing, path)
+                        break
+                    except FileNotFoundError:
+                        # The other channel may just have finished QC and released its name.
+                        if path.exists():
+                            break
+            result = self._fetch(ticket, request, candidates)
+            # Pin the content for waiting tickets before this ticket can render and remove its source.
+            with self.queue.lock:
+                peers = [j['request'] for j in self.queue.data['jobs']
+                         if j['status'] in ('queued', 'admitted', 'fetching')
+                         and j['request'].get('shared_batch') and j['request'].get('video_id') == vid]
+            for peer in peers:
+                target = Path(peer['source_file'])
+                if target != path and library_entry(target, peer['channel_key'], vid):
+                    link_source(path, target)
+            return result
+
+    def _fetch(self, ticket, request, candidates=()):
         key = request['channel_key']
         channel = batch_channel(request) if request.get('shared_batch') else channel_registry.resolve({'channel_key': key})
         path = Path(request['source_file']).resolve()
@@ -258,7 +334,7 @@ class SourceFetch:
         if not vid:
             raise ValueError('Không đọc được mã video từ tên file nguồn')
         thumb = thumbnail_of(path)
-        if path.is_file() and path.stat().st_size > 1_000_000:
+        if path.is_file() and path.stat().st_size >= 1_000_000:
             self.update(ticket, message='Video nguồn đã có trong thư viện')
             info = None
         else:
@@ -300,8 +376,11 @@ class SourceFetch:
         if request.get('shared_batch') and (not thumbnail_ok or not sidecar.is_file() or sidecar.stat().st_size < 20):
             raise ValueError('Chưa tải đủ thumbnail và thông tin nguồn, giữ video để thử lại')
         if info is None and request.get('shared_batch'):
-            _, rows = history_store.read()
-            if not any(r.get('sha256') == digest and r.get('channel_key') == key for r in rows):
+            prior = next((r for r in candidates if r.get('sha256') == digest), None)
+            if prior:
+                info = dict(channel=prior.get('source_channel'), title=prior.get('video_title'),
+                            duration=prior.get('duration_seconds'), upload_date=prior.get('upload_date'))
+            else:
                 info = detail(vid)
         if info is not None:
             history_store.append({

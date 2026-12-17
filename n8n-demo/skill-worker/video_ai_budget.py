@@ -126,7 +126,7 @@ def run_bounded(spec, prompt, stage, work, log, on_start, on_provider=lambda nam
         result = run_agent(stage, prompt, cwd=spec['cwd'], schema=spec['schema'], answer=spec['answer'], log=log,
                            thinking=policy['thinking'], ai_seconds=policy['ai_seconds'], tool_calls=policy['tool_calls'],
                            command_seconds=policy['command_seconds'], on_start=on_start, on_provider=on_provider,
-                           order=_order(work))
+                           order=_order(work), codex_only=spec.get('codex_only', False), image=spec.get('image'))
     except ProviderUnavailable as exc:
         # Quota/auth/missing CLI is not a real attempt: keep the attempt for when a provider is back.
         ledger.update(attempts=attempts_before, status='provider_unavailable', reason=str(exc))

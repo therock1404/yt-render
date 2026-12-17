@@ -215,10 +215,14 @@ class ProductionQueue:
             raise QueueError('An n8n execution ID is required', 400)
         for job in reversed(self.data['jobs']):
             same_episode = all(job['request'].get(k) == request[k] for k in ('channel_key', 'episode'))
-            same_source = request['source_file'] and job['request'].get('source_file') == request['source_file']
+            other = job['request']
+            other_id = other.get('video_id') or Path(other.get('source_file') or '').name[:11]
+            same_source = request['channel_key'] == other.get('channel_key') and (
+                (request['source_file'] and other.get('source_file') == request['source_file']) or
+                (request.get('video_id') and request['video_id'] == other_id))
             if job['status'] in ('failed', 'cancelled'):
                 continue
-            if same_episode or same_source or (request.get('video_id') and request['video_id'] == job['request'].get('video_id')):
+            if same_episode or same_source:
                 if job.get('execution_id') == execution and job['request'] == request and job['status'] != 'succeeded':
                     return job
                 raise QueueError('Tập hoặc video nguồn đã hoàn tất, đang chạy hoặc đã xếp hàng')
