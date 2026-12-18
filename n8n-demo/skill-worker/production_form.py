@@ -20,11 +20,11 @@ def positive(value, label):
 def channels():
     return {'fields': [
         {'fieldLabel': 'Số lượng kênh', 'fieldName': 'channel_count', 'fieldType': 'text',
-         'defaultValue': '1', 'requiredField': True},
-        {'fieldLabel': 'Kênh nguồn YouTube', 'fieldName': 'source_url', 'fieldType': 'text',
-         'placeholder': 'https://www.youtube.com/@tenkenh', 'requiredField': True},
-        {'fieldLabel': 'Số video thành phẩm mỗi kênh', 'fieldName': 'video_count', 'fieldType': 'text',
          'defaultValue': '20', 'requiredField': True},
+        {'fieldLabel': 'Kênh nguồn YouTube', 'fieldName': 'source_url', 'fieldType': 'text',
+         'defaultValue': 'https://www.youtube.com/@Chuyendemkhuya-g6h', 'requiredField': True},
+        {'fieldLabel': 'Số video thành phẩm mỗi kênh', 'fieldName': 'video_count', 'fieldType': 'text',
+         'defaultValue': '100', 'requiredField': True},
         {'fieldLabel': 'URL thư mục Google Drive (để trống để giữ ZIP tại máy)', 'fieldName': 'drive_url',
          'fieldType': 'text', 'requiredField': False}]}
 

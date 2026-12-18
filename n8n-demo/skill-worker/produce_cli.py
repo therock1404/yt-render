@@ -14,7 +14,8 @@ from pathlib import Path
 import drive_delivery
 
 SOURCE = 'https://www.youtube.com/@Chuyendemkhuya-g6h'
-PER_CHANNEL = 20
+DEFAULT_CHANNELS = 20
+PER_CHANNEL = 100
 STAGES = ('analyze', 'footage', 'produce', 'qc')
 GATEWAY = 'http://127.0.0.1:9282'
 
@@ -93,7 +94,7 @@ def main():
             raise ValueError('Chỉ tiếp tục đợt tạo bằng produce.cmd')
         return follow(batch)
     print(f'Nguồn {SOURCE} | Top {PER_CHANNEL} theo lượt xem mỗi kênh | tối đa 5 video đồng thời')
-    count = input('Số lượng kênh: ').strip()
+    count = input(f'Số lượng kênh (Enter = {DEFAULT_CHANNELS}): ').strip() or str(DEFAULT_CHANNELS)
     if not re.fullmatch('[1-9][0-9]{0,3}', count):
         raise ValueError('Số kênh phải là số nguyên từ 1 đến 9999')
     drive = input('URL thư mục Google Drive (Enter để giữ ZIP tại máy): ').strip()
