@@ -356,7 +356,7 @@ def render(context):
     report_path = work / 'technical_qc.json'
     if output.is_file() and report_path.is_file() and read(report_path).get('render_fingerprint') == fingerprint:
         cached = read(report_path)
-        if not cached.get('frames') or not all(Path(p).is_file() for p in cached['frames']):
+        if not context.get('shared_batch') and (not cached.get('frames') or not all(Path(p).is_file() for p in cached['frames'])):
             cached['frames'] = qc_frames(context, output, float(cached['duration']))
             write(report_path, cached)
         print('Reusing the completed full render for thumbnail/metadata or QC retry', flush=True)
@@ -417,6 +417,11 @@ def render(context):
     actual = Path(engine.last_output_path or output)
     if actual != output:
         raise RuntimeError('Final candidate path is occupied; do not overwrite existing output silently')
+    if context.get('shared_batch'):
+        if not output.is_file() or not output.stat().st_size:
+            raise RuntimeError('Render did not produce an MP4')
+        write(report_path, {'skipped': True, 'render_fingerprint': fingerprint})
+        return
     report = probe(output)
     duration = float(report['format']['duration'])
     video = next(s for s in report['streams'] if s['codec_type'] == 'video')

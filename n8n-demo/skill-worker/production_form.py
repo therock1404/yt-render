@@ -61,6 +61,7 @@ def shared_batch(body, reserved):
         catalog[vid] = entry
     if not catalog:
         raise ValueError('Không có video khả dụng. Chưa xếp hàng.')
+    source_fetch.remember_catalog(source, catalog)
     picks = {}
     by_position = [set() for _ in range(count)]
     for slot in range(1, channels_n + 1):

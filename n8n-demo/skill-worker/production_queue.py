@@ -166,7 +166,7 @@ class ProductionQueue:
                 for job in self.data['jobs']:
                     if occupied >= self.data['limit']:
                         break
-                    if job['status'] == 'queued':
+                    if job['status'] == 'queued' and job.get('replace_after', 0) <= time.time():
                         job.update(status='admitted', admitted_at=time.time())
                         self.data['active'].append(job['ticket_id'])
                         occupied += 1
@@ -193,7 +193,7 @@ class ProductionQueue:
                 'admitted': admitted, 'queue_position': position, 'run_id': job.get('run_id'),
                 'execution_id': job.get('execution_id'), 'error': job.get('error'),
                 'batch_id': job.get('batch_id'), 'limit': self.data['limit'],
-                'stage': stage, 'files': files,
+                'stage': stage, 'files': files, 'replace_after': job.get('replace_after'),
                 'queue_message': 'Đã có lượt xử lý' if admitted else f'Đang xếp hàng; vị trí {position}'}
 
     def snapshot(self):
@@ -301,12 +301,9 @@ class ProductionQueue:
             job = next((j for j in self.data['jobs'] if j['ticket_id'] == ticket), None)
             if not job:
                 raise QueueError('Queue ticket not found', 404)
-            if job.get('request', {}).get('soft_fail_ai') and not job.get('run_id'):
-                job.update(soft_error=str(error)[:2000], warning=str(error)[:2000])
-                if job['status'] == 'queued' and len(self.data['active']) < self.data['limit']:
-                    job.update(status='admitted', admitted_at=time.time())
-                    self.data['active'].append(ticket)
-                self.save()
+            # AI fallback is handled inside the worker. Before intake there is no AI stage.
+            # The downloader and CLI can report the same failure concurrently.
+            if job['status'] in self.terminal or (job['status'] == 'queued' and 'replace_after' in job):
                 return self.view(job)
             job.update(orchestrator_error=str(error)[:2000], error=str(error)[:2000])
             if not job.get('run_id'):

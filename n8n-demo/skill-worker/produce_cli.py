@@ -52,7 +52,7 @@ def advance(job):
         request(base + stage, {})
     elif state['status'] in ('failed', 'interrupted'):
         raise RuntimeError(state.get('error') or stage)
-    return stage
+    return 'ZIP / Google Drive' if stage == 'qc' and job.get('shared_batch') else stage
 
 
 def follow(batch):
@@ -62,6 +62,8 @@ def follow(batch):
             key = job['ticket_id']
             label = f"{job['channel_key']}/{job['episode']}"
             status = job['queue_status']
+            if status == 'queued' and job.get('replace_after'):
+                status = 'Chờ 15 phút trước khi đổi nguồn' if job['replace_after'] > time.time() else 'Chờ tải nguồn thay thế'
             if job['admitted'] and status not in ('succeeded', 'failed', 'cancelled'):
                 try:
                     status = advance(job)

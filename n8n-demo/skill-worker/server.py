@@ -209,7 +209,8 @@ def validate_resume(context):
     required = ['context.json']
     for stage, value in context.get('stages', {}).items():
         if value.get('status') == 'succeeded':
-            required.extend(REQUIRED_ARTIFACTS.get(stage, []))
+            if not (context.get('shared_batch') and stage == 'qc'):
+                required.extend(REQUIRED_ARTIFACTS.get(stage, []))
     missing = [name for name in required if not (work / name).is_file() or (work / name).stat().st_size == 0]
     if missing:
         raise ValueError('Hồ sơ lần chạy cũ thiếu artifact: ' + ', '.join(missing) + '; chọn revision mới để xử lý lại, giữ lịch sử cũ')
@@ -245,14 +246,12 @@ def update_stage(run_id, stage, **fields):
         write(STATE / f'{run_id}.json', run)
 
 
-def finalize(context, *, require_sources=False):
-    work, project = Path(context['work']), Path(context['project'])
+def verify_editorial_output(work, plan):
     qc = read(work / 'editorial_qc.json')
     if not qc.get('passed') or qc.get('issues') or any(qc.get('checks', {}).get(k) is not True for k in QC_KEYS):
         raise ValueError('Editorial QC did not pass every required check')
     if any(not qc.get('evidence', {}).get(k) for k in QC_KEYS):
         raise ValueError('Editorial QC lacks concrete evidence for a required check')
-    plan = read(work / 'content_plan.json')
     technical = probe(work / 'final_candidate.mp4')
     v = next(s for s in technical['streams'] if s['codec_type'] == 'video')
     expected = sum(p['end'] - p['start'] for p in plan['keep_ranges'])
@@ -260,6 +259,15 @@ def finalize(context, *, require_sources=False):
         raise ValueError('Final video failed duration/dimensions validation')
     if not any(s['codec_type'] == 'audio' for s in technical['streams']):
         raise ValueError('Final video has no audio stream')
+
+
+def finalize(context, *, require_sources=False):
+    work, project = Path(context['work']), Path(context['project'])
+    plan = read(work / 'content_plan.json')
+    batch = context.get('shared_batch')
+    if not batch:
+        verify_editorial_output(work, plan)
+    status = 'rendered_without_qc' if batch else 'rendered_and_qc_passed'
     basename = plan['output_basename']
     if not re.fullmatch(r'[\w-]{1,100}', basename):
         raise ValueError('Invalid output basename')
@@ -303,9 +311,9 @@ def finalize(context, *, require_sources=False):
     manifest = read(manifest_path) if manifest_path.is_file() else {}
     manifest.update(episode=context['episode'], source_id=context['source_id'],
         source_sha256=context['source_sha256'], rights_status=context['rights_status'],
-        source_library_path=context['library_source'], status='rendered_and_qc_passed',
+        source_library_path=context['library_source'], status=status,
         output_file=str(next(iter(outputs.values()))), automation_run=context['run_id'],
-        qc_report=str(work / 'editorial_qc.json'))
+        qc_report=None if batch else str(work / 'editorial_qc.json'))
     write(manifest_path, manifest)
     library = context.get('library_source')
     removed = False
@@ -325,7 +333,7 @@ def finalize(context, *, require_sources=False):
                 if not matches:
                     raise ValueError('Source history match missing; cleanup refused')
                 for row in matches:
-                    row.update(download_status='rendered_source_removed', processing_status='rendered_and_qc_passed',
+                    row.update(download_status='rendered_source_removed', processing_status=status,
                                notes=row.get('notes', '') + '; Final output: ' + str(next(iter(outputs.values()))))
                 temp = history.with_suffix('.automation.tmp')
                 with temp.open('w', encoding='utf-8-sig', newline='') as f:
@@ -341,7 +349,7 @@ def finalize(context, *, require_sources=False):
                 removed = True
                 archive = CHANNELS / 'source-download-archive.txt'
                 with archive.open('a', encoding='utf-8') as f:
-                    f.write("\n" + f"{context['source_id']} {context['source_sha256']} rendered_and_qc_passed {next(iter(outputs.values()))}" + "\n")
+                    f.write("\n" + f"{context['source_id']} {context['source_sha256']} {status} {next(iter(outputs.values()))}" + "\n")
     # Keep the QC evidence and manifest beside the worker state; working/ is removed below.
     record_dir = STATE / 'delivered' / context['run_id']
     record_dir.mkdir(parents=True, exist_ok=True)
@@ -351,7 +359,7 @@ def finalize(context, *, require_sources=False):
         if src.is_file():
             shutil.copy2(src, record_dir / name)
     result = {'delivered': True, 'files': [str(p) for p in outputs.values()],
-              'qc': str(record_dir / 'editorial_qc.json'), 'library_source_removed': removed, 'uploaded': False}
+              'qc': None if batch else str(record_dir / 'editorial_qc.json'), 'library_source_removed': removed, 'uploaded': False}
     from media import cleanup_qc_frames
     result['temporary_qc_cleanup'] = cleanup_qc_frames(context)
     result['episode_cleanup'] = cleanup_episode(project, outputs)
@@ -556,6 +564,9 @@ def run_stage(run_id, stage):
             packaging.template(context)
             run_media(run_id, stage, context, 'render', log)
             message = 'Render hoàn tất'
+        elif stage == 'qc' and context.get('shared_batch'):
+            # Keep the existing endpoint for queued batches and older CLI clients.
+            message = 'Đóng gói sau render'
         elif stage == 'qc':
             update_stage(run_id, stage, message='QC bằng code: cắt đoạn, câu cuối, phụ đề, license, cảnh nền')
             code_report, blocking = qc_checks.run(context)
@@ -564,7 +575,8 @@ def run_stage(run_id, stage):
             result = qc_checks.code_only(context, code_report)
             message = (f'QC bằng code: {len(result["warnings"])} cảnh báo (không chặn giao file), xem code_qc.json'
                        if result['warnings'] else f'QC bằng code đạt {len(QC_KEYS)}/{len(QC_KEYS)} mục')
-        stage_files(context, stage)
+        if not (stage == 'qc' and context.get('shared_batch')):
+            stage_files(context, stage)
         delivery = None
         if stage == 'qc':
             # Different videos can finish together; serialize shared history/archive writes.

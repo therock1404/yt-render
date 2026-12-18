@@ -5,6 +5,7 @@ queue slot, so it respects the concurrency limit and never blocks other videos.
 """
 import hashlib
 import json
+import random
 import re
 import subprocess
 import threading
@@ -168,6 +169,42 @@ def catalog(source, limit=CATALOG_SIZE):
     return data.get('entries', [])
 
 
+_catalog_lock = threading.Lock()
+_catalogs = {}
+
+
+def remember_catalog(source, entries):
+    with _catalog_lock:
+        _catalogs[source] = {vid: entry.get('title') for vid, entry in entries.items()}
+
+
+def replacement_pool(source):
+    # A resumed gateway has no in-memory catalog. Fetch once outside the queue lock.
+    with _catalog_lock:
+        if source not in _catalogs:
+            _catalogs[source] = {
+                row['id']: row.get('title') for row in catalog(source, limit=None)
+                if VIDEO_ID.fullmatch(row.get('id') or '')
+                and row.get('live_status') not in ('is_live', 'is_upcoming', 'post_live')
+                and row.get('availability') in (None, 'public', 'unlisted')}
+        return _catalogs[source]
+
+
+def login_required(error):
+    return any(term in str(error).casefold() for term in
+               ('sign in', 'login', 'log in', 'verify', 'captcha', 'not a bot', 'đăng nhập', 'xác minh'))
+
+
+def defer_source(queue, job, error):
+    """Caller holds queue.lock. Preserve the episode and release its download slot."""
+    request = job['request']
+    job.setdefault('rejected_sources', []).append(request['video_id'])
+    job.update(status='queued', warning=str(error)[:1500],
+               replace_after=time.time() + (900 if login_required(error) else 0))
+    if job['ticket_id'] in queue.data['active']:
+        queue.data['active'].remove(job['ticket_id'])
+
+
 def detail(vid):
     return json.loads(run_ytdlp(['--no-playlist', '--dump-single-json', 'https://www.youtube.com/watch?v=' + vid], 120))
 
@@ -231,7 +268,18 @@ class SourceFetch:
         with queue.lock:
             changed = False
             for job in queue.data['jobs']:
-                if job['status'] == 'fetching':  # gateway restarted mid-download: yt-dlp resumes with --continue
+                # Older gateways recorded download failures as AI warnings and held the slot.
+                if (job.get('soft_error') and not job.get('run_id')
+                        and job['status'] in ('fetching', 'admitted', 'preparing')):
+                    error = job.pop('soft_error')
+                    if job['request'].get('shared_batch') and job['status'] == 'fetching':
+                        defer_source(queue, job, error)
+                    else:
+                        job.update(status='failed', error=error, finished_at=time.time())
+                        if job['ticket_id'] in queue.data['active']:
+                            queue.data['active'].remove(job['ticket_id'])
+                    changed = True
+                elif job['status'] == 'fetching':  # gateway restarted mid-download: yt-dlp resumes with --continue
                     job.update(status='admitted', admitted_at=time.time())
                     changed = True
             if changed:
@@ -251,19 +299,48 @@ class SourceFetch:
             if not job:
                 raise ValueError('Video này chưa đến lượt xử lý')
             request = dict(job['request'])
+            replace = 'replace_after' in job
             job['status'] = 'fetching'
             self.queue.save()
         with self.lock:
             self.jobs[ticket] = {'status': 'running', 'message': 'Đang chuẩn bị tải video nguồn'}
-        threading.Thread(target=self.run, args=(ticket, request), daemon=True).start()
+        threading.Thread(target=self.run, args=(ticket, request, replace), daemon=True).start()
         return self.status(ticket)
 
     def update(self, ticket, **values):
         with self.lock:
             self.jobs[ticket].update(values)
 
-    def run(self, ticket, request):
+    def replace_source(self, ticket, request):
+        pool = replacement_pool(request['source_url'])
+        channel = batch_channel(request)
+        key = request['channel_key']
+        _, rows = history_store.read()
+        excluded = {row.get('video_id') for row in rows if slot_key(row) == key}
+        with self.queue.lock:
+            job = self.queue.active_job(ticket)
+            if not job or job['status'] != 'fetching':
+                raise RuntimeError('Tác vụ không còn ở bước tải nguồn')
+            for peer in self.queue.data['jobs']:
+                other = peer['request']
+                if other['channel_key'] == key:
+                    excluded.add(other.get('video_id') or video_id_of(other.get('source_file') or ''))
+                    excluded.update(peer.get('rejected_sources', []))
+            choices = [vid for vid in pool if vid not in excluded]
+            if not choices:
+                raise ValueError(f'{key} đã hết nguồn chưa dùng để tải bù')
+            vid = random.choice(choices)
+            path = library_path(channel['folder_path'], channel['source_handle'], vid, pool[vid])
+            request.update(video_id=vid, source_file=str(path), independent_source=True)
+            job['request'] = dict(request)
+            job.pop('replace_after')
+            self.queue.save()
+
+    def run(self, ticket, request, replace=False):
         try:
+            if replace:
+                self.replace_source(ticket, request)
+                replace = False
             result = self.fetch(ticket, request)
             with self.queue.lock:
                 job = self.queue.active_job(ticket)
@@ -272,6 +349,14 @@ class SourceFetch:
                     self.queue.save()
             self.update(ticket, status='succeeded', **result)
         except Exception as exc:
+            if request.get('shared_batch') and not replace and not isinstance(exc, (PermissionError, FileNotFoundError)):
+                with self.queue.lock:
+                    job = self.queue.active_job(ticket)
+                    if job and job['status'] == 'fetching':
+                        defer_source(self.queue, job, exc)
+                        self.queue.save()
+                        self.update(ticket, status='not_started', message='Chờ đổi nguồn')
+                        return
             self.update(ticket, status='failed', error=str(exc), message='Không tải được video nguồn')
             try:
                 self.queue.fail(ticket, 'Tải nguồn: ' + str(exc))
@@ -349,19 +434,28 @@ class SourceFetch:
                 raise ValueError('Video nguồn không còn khả dụng (đang live, riêng tư hoặc đã gỡ)')
             path.parent.mkdir(parents=True, exist_ok=True)
             self.update(ticket, message='Đang tải: ' + str(info.get('title', vid)))
-            arguments = ['--no-playlist', '--continue', '--no-overwrites', '--retries', '10', '--fragment-retries', '10',
+            arguments = ['--no-playlist', '--continue', '--no-overwrites', '--retries', '2', '--fragment-retries', '2',
+                         '--socket-timeout', '30', '--abort-on-unavailable-fragments',
                          '--sleep-requests', '1', '--sleep-interval', '5', '--max-sleep-interval', '15',
                          '--concurrent-fragments', '1', '-f',
                          'bestvideo[height<=360][ext=mp4]+bestaudio[ext=m4a]/best[height<=360][ext=mp4]/best[height<=360]',
                          '--merge-output-format', 'mp4', '--ffmpeg-location', str(FFMPEG), '-o', str(path),
                          'https://www.youtube.com/watch?v=' + vid]
-            for attempt in range(3):
+            deadline = time.monotonic() + 900
+            for attempt in range(2):
                 try:
-                    self.command(arguments, 7200)
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        raise TimeoutError('Quá 15 phút tải video nguồn')
+                    self.command(arguments, remaining)
                     break
+                except subprocess.TimeoutExpired as exc:
+                    raise TimeoutError('Quá 15 phút tải video nguồn') from exc
                 except RuntimeError as exc:
                     # YouTube answers 403 on a stale media URL after a few downloads; a fresh run gets a new URL.
-                    if '403' not in str(exc) or attempt == 2:
+                    message = str(exc).lower()
+                    if ('403' not in message or attempt or deadline - time.monotonic() <= 60
+                            or login_required(message)):
                         raise
                     self.update(ticket, message=f'YouTube trả 403, đợi {60 * (attempt + 1)}s rồi tải lại')
                     time.sleep(60 * (attempt + 1))
