@@ -287,6 +287,10 @@ class SourceFetch:
         vid = request['video_id']
         if not VIDEO_ID.fullmatch(vid):
             raise ValueError('Mã video nguồn không hợp lệ')
+        if request.get('independent_source'):
+            if not library_entry(Path(request['source_file']), request['channel_key'], vid):
+                raise ValueError('Đường dẫn thư viện nguồn không hợp lệ')
+            return self._fetch(ticket, request)
         with self.lock:
             gate = self.source_locks.setdefault(vid, threading.Lock())
         with gate:
@@ -316,6 +320,7 @@ class SourceFetch:
             with self.queue.lock:
                 peers = [j['request'] for j in self.queue.data['jobs']
                          if j['status'] in ('queued', 'admitted', 'fetching')
+                         and not j['request'].get('independent_source')
                          and j['request'].get('shared_batch') and j['request'].get('video_id') == vid]
             for peer in peers:
                 target = Path(peer['source_file'])

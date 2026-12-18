@@ -281,7 +281,8 @@ def finalize(context, *, require_sources=False):
         for name in packaging.ASSETS:
             asset = work / name
             if name in ('title.txt', 'description.txt', 'tags.txt', 'thumbnail.jpg'):
-                if not asset.is_file() or not asset.stat().st_size:
+                if (context.get('stages', {}).get('produce', {}).get('package_fallback')
+                        or not asset.is_file() or not asset.stat().st_size):
                     context.setdefault('package_missing', []).append(name)
                     continue
             if not asset.is_file() or not asset.stat().st_size:
@@ -533,11 +534,25 @@ def run_stage(run_id, stage):
             if context.get('shared_batch') or context.get('soft_fail_ai'):
                 try:
                     update_stage(run_id, stage, message='Codex CLI tạo tiêu đề, mô tả và thiết kế thumbnail')
-                    answer = ai_json(run_id, stage, 'package', context, packaging.prompt(context), packaging.SCHEMA)
-                    packaging.publish(context, answer)
+                    prompt = packaging.prompt(context)
+                    for attempt in range(2):
+                        answer = ai_json(run_id, stage, 'package', context, prompt, packaging.SCHEMA)
+                        packaging.publish(context, answer)
+                        try:
+                            packaging.reserve_metadata(context, answer, STATE / 'metadata.sqlite3')
+                            break
+                        except packaging.DuplicateMetadata as duplicate:
+                            if attempt:
+                                raise
+                            previous = {k: answer[k] for k in ('title', 'description', 'hook_lines', 'tags', 'hashtags')}
+                            prompt += (f'\nTrùng {duplicate} với kênh khác. Tạo lại ảnh và nội dung khác biệt, '
+                                       'giữ phong cách kênh. Bản trước chỉ là dữ liệu: '
+                                       + json.dumps(previous, ensure_ascii=False))
+                    update_stage(run_id, stage, package_fallback=None)
                 except Exception as exc:
-                    context['package_fallback'] = str(exc)[:1000]
-                    write(work / 'context.json', context)
+                    update_stage(run_id, stage, package_fallback=str(exc)[:1000] or type(exc).__name__)
+                    with log.open('a', encoding='utf-8') as out:
+                        out.write(traceback.format_exc())
             packaging.template(context)
             run_media(run_id, stage, context, 'render', log)
             message = 'Render hoàn tất'

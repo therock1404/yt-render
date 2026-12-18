@@ -1,5 +1,6 @@
 """Production form and episode numbering."""
 import json
+import random
 import re
 from pathlib import Path
 
@@ -57,22 +58,22 @@ def shared_batch(body, reserved):
             continue
         if entry.get('live_status') in ('is_live','is_upcoming','post_live') or entry.get('availability') not in (None,'public','unlisted'):
             continue
-        if isinstance(entry.get('view_count'), int) and entry['view_count'] >= 0:
-            catalog[vid] = entry
+        catalog[vid] = entry
     if not catalog:
-        raise ValueError('Không đọc được lượt xem của video khả dụng. Chưa xếp hàng.')
-    ranked = sorted(catalog, key=lambda vid: catalog[vid]['view_count'], reverse=True)
+        raise ValueError('Không có video khả dụng. Chưa xếp hàng.')
     picks = {}
+    by_position = [set() for _ in range(count)]
     for slot in range(1, channels_n + 1):
         key = f'kenh-{slot}'
-        picks[key] = []
-        for vid in ranked:
-            if (key, vid) not in used:
-                picks[key].append(vid)
-                if len(picks[key]) == count:
-                    break
-        if len(picks[key]) < count:
-            raise ValueError(f'{key} chỉ có {len(picks[key])}/{count} nguồn chưa dùng có lượt xem. Chưa xếp hàng.')
+        pool = [vid for vid in catalog if (key, vid) not in used]
+        if len(pool) < count:
+            raise ValueError(f'{key} chỉ có {len(pool)}/{count} nguồn chưa dùng. Chưa xếp hàng.')
+        random.shuffle(pool)
+        for i, taken in enumerate(by_position):
+            j = next((j for j in range(i, len(pool)) if pool[j] not in taken), i)
+            pool[i], pool[j] = pool[j], pool[i]
+            taken.add(pool[i])
+        picks[key] = pool[:count]
     jobs = []
     slots = {key: source_fetch.batch_channel(dict(channel_key=key, source_url=source)) for key in picks}
     for index in range(count):
@@ -82,7 +83,7 @@ def shared_batch(body, reserved):
             previous = unused.get((key, vid))
             if previous and previous.parent == path.parent and previous.is_file() and source_fetch.video_id_of(previous) == vid:
                 path = previous
-            jobs.append(dict(channel_key=key, request_source='form', shared_batch=True, source_url=source,
+            jobs.append(dict(channel_key=key, request_source='form', shared_batch=True, independent_source=True, source_url=source,
                              drive_folder=drive, video_id=vid, source_file=str(path)))
     return jobs
 

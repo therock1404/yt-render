@@ -207,6 +207,8 @@ class ProductionQueue:
         request = {k: str(payload.get(k, '')).strip() for k in ('channel_key', 'episode', 'source_file', 'revision')}
         if payload.get('shared_batch'):
             request.update({k: payload[k] for k in ('shared_batch','source_url','drive_folder','video_id')})
+            if payload.get('independent_source'):
+                request['independent_source'] = True
         if payload.get('soft_fail_ai'):
             request['soft_fail_ai'] = True
         request.update(revision=request['revision'] or '1', request_source=payload.get('request_source', 'manual'), confirm_start=True)

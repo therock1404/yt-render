@@ -93,7 +93,7 @@ def main():
         if not all(str(job.get('execution_id')).startswith('cli-') for job in batch['jobs']):
             raise ValueError('Chỉ tiếp tục đợt tạo bằng produce.cmd')
         return follow(batch)
-    print(f'Nguồn {SOURCE} | Top {PER_CHANNEL} theo lượt xem mỗi kênh | tối đa 5 video đồng thời')
+    print(f'Nguồn {SOURCE} | {PER_CHANNEL} video ngẫu nhiên mỗi kênh | tối đa 5 video đồng thời')
     count = input(f'Số lượng kênh (Enter = {DEFAULT_CHANNELS}): ').strip() or str(DEFAULT_CHANNELS)
     if not re.fullmatch('[1-9][0-9]{0,3}', count):
         raise ValueError('Số kênh phải là số nguyên từ 1 đến 9999')
@@ -103,7 +103,7 @@ def main():
         subprocess.run(['powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', str(setup)], check=True)
     execution = 'cli-' + uuid.uuid4().hex
     batch_id = hashlib.sha256(execution.encode()).hexdigest()[:24]
-    print(f'Đang lập lịch {int(count) * PER_CHANNEL} video, dùng chung nguồn giữa các kênh. Tiếp tục nếu mất kết nối bằng .\\produce.cmd --resume {batch_id}')
+    print(f'Đang lập lịch {int(count) * PER_CHANNEL} video, chọn nguồn riêng từng kênh. Tiếp tục nếu mất kết nối bằng .\\produce.cmd --resume {batch_id}')
     batch = request('/queue/batches', dict(execution_id=execution, channel_count=count,
                     source_url=SOURCE, video_count=PER_CHANNEL, drive_url=drive), timeout=480)
     return follow(batch)
