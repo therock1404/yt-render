@@ -402,6 +402,14 @@ def render(context):
         logger=lambda line: print(line, flush=True),
         progress_cb=lambda pct, message: render_progress(work, pct, message),
         bg_random_segments=True, output_4k=False, export_quality='standard')
+    style = scenes[0].get('background_style')
+    if style:
+        from background_style import variation
+        engine.background_seed = style['seed'] + ':effects'
+        engine.background_variation = lambda rng: variation(style, rng)
+        engine.bg_speed_range = tuple(style['speed'])
+        # Pre-transcoded concatenation skips the per-cut FFmpeg filters.
+        prepared = None
     if not mix_with_options(mixer, lambda: engine.mix_video(
             str(clean_audio), str(output), str(work / 'final_timings.json'),
             str(template_path), cache_dir=str(render_dir / 'cache')), prepared):

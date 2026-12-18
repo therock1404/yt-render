@@ -13,7 +13,10 @@ def linked(path):
         return True
 
 
-def _make_segments_greedy(scenes, durations, total, rng, lookahead_weight=0):
+def _make_segments_greedy(scenes, durations, total, rng, lookahead_weight=0, long_cuts=False):
+    style = scenes[0].get('background_style') if scenes else None
+    if style:
+        rng = random.Random(style['seed'] + ':cuts:' + str(rng.getrandbits(64)))
     segments, used, last_end, counts = [], {}, {}, {}
     pressure = {}
     if lookahead_weight:
@@ -36,7 +39,14 @@ def _make_segments_greedy(scenes, durations, total, rng, lookahead_weight=0):
                   (6 - used.get(name, 0)) for name in candidates}
         minimum = min(scores.values())
         choice = rng.choice([name for name in candidates if abs(scores[name] - minimum) < .00001])
-        seconds = min(durations[choice], 40, float(scene['end']) - position, total - position)
+        remaining = min(float(scene['end']) - position, total - position)
+        seconds = min(durations[choice], 40, remaining)
+        if style:
+            limit = min(durations[choice], 25)
+            if remaining > limit:
+                # Leave at least eight seconds for the last cut where possible.
+                upper = min(limit, remaining - 8) if remaining >= 16 else limit
+                seconds = rng.uniform(8, upper) if upper > 8 and not long_cuts else upper
         segments.append((choice, rng.uniform(0, max(0, durations[choice] - seconds)), seconds))
         position += seconds
         used[choice] = used.get(choice, 0) + 1
@@ -49,6 +59,13 @@ def make_segments(scenes, durations, total, rng):
     try:
         return _make_segments_greedy(scenes, durations, total, rng)
     except ValueError as initial:
+        if scenes and scenes[0].get('background_style'):
+            # A small pool may need longer shots to keep the 90-second repeat gap.
+            for seed in range(4):
+                try:
+                    return _make_segments_greedy(scenes, durations, total, random.Random(seed), long_cuts=True)
+                except ValueError:
+                    pass
         # A shared clip can be scarce later even when it is the least-used now.
         # Bounded deterministic alternatives retain every repetition constraint.
         for weight in (2, 5, 10, 20):

@@ -72,6 +72,11 @@ def select(context, plan=None, clips=None):
     beats = plan['scene_beats']
     episode_keywords = [k for b in beats for k in b.get('stock_keywords', [])]
     ranked, scenes = [], []
+    from background_style import profile, affinity
+    style = profile(context)
+    if style:
+        rng = random.Random(style['seed'] + ':pool')
+        preferred = {c['uri'] for c in clips if affinity(context, c['uri'])}
     for beat in beats:
         keywords = beat.get('stock_keywords', []) or episode_keywords
         rows = []
@@ -79,7 +84,11 @@ def select(context, plan=None, clips=None):
             own, matched = score(clip, keywords)
             broad, _ = score(clip, episode_keywords)
             rows.append((own, broad, clip['uri'], matched))
-        rows.sort(key=lambda r: (-r[0], -r[1], r[2]))
+        if style:
+            rng.shuffle(rows)
+            rows.sort(key=lambda r: (r[0] <= 0, r[2] not in preferred, -r[0], -r[1]))
+        else:
+            rows.sort(key=lambda r: (-r[0], -r[1], r[2]))
         ranked.append(rows)
         length = float(beat['end']) - float(beat['start'])
         target = min(length, max(120, length / 3)) * HEADROOM
@@ -93,6 +102,8 @@ def select(context, plan=None, clips=None):
         scenes.append({'start': float(beat['start']), 'end': float(beat['end']), 'summary': beat.get('summary', ''),
                        'keywords': beat.get('stock_keywords', []), 'files': files})
     total = float(beats[-1]['end'])
+    if style:
+        scenes[0]['background_style'] = style
 
     def attempt(schedule):
         padded = [dict(s) for s in scenes]

@@ -643,7 +643,7 @@ class VideoMixer:
             self._log("♻️ Dùng lại video nền đã dựng xong ở lần chạy trước.")
             return True
 
-        rng = random.Random()
+        rng = random.Random(getattr(self, 'background_seed', None))
         durations = {str(v): self._get_media_duration(v) for v in all_videos}
         if state.get("key") != key or not state.get("plan"):
             plan = plan_background_segments([str(v) for v in all_videos], durations, total_sec + 2, rng)
@@ -928,7 +928,7 @@ class VideoMixer:
         """Filter đầy đủ cho 1 đoạn nền ngẫu nhiên -> (vf, mô tả).
         Video dọc: zoom/lia BÊN TRONG lớp giữa (2 lề cố định). Video ngang: zoom/lia cả khung."""
         W, H, fps = self.target_width, self.target_height, self.target_fps
-        flip, motion, color, desc = pick_variation(rng)
+        flip, motion, color, desc = getattr(self, 'background_variation', pick_variation)(rng)
         _, zdesc = self._pick_scene_zoom(rng)
         if zdesc:
             desc = f"{desc}, {zdesc}"
