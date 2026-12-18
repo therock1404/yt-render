@@ -64,15 +64,9 @@ if ($WithN8n -and -not (Test-Path (Join-Path $voices 'vi_VN-vais1000-medium.onnx
 }
 
 Write-Output 'FFmpeg'
-if (-not (Test-Path (Join-Path $studio 'ffmpeg.exe')) -or -not (Test-Path (Join-Path $studio 'ffprobe.exe'))) {
-    $zip = Join-Path $tmp 'ffmpeg.zip'
-    Invoke-WebRequest -UseBasicParsing 'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip' -OutFile $zip
-    Expand-Archive $zip (Join-Path $tmp 'ffmpeg') -Force
-    $bin = (Get-ChildItem (Join-Path $tmp 'ffmpeg') -Recurse -Filter ffmpeg.exe | Select-Object -First 1).DirectoryName
-    Copy-Item (Join-Path $bin 'ffmpeg.exe'), (Join-Path $bin 'ffprobe.exe') $studio
-    $cut = Get-ChildItem (Join-Path $root 'tools') -Directory -Filter 'C*t Video' | Select-Object -First 1
-    if ($cut) { Copy-Item (Join-Path $bin '*.exe') $cut.FullName }
-}
+Invoke-Checked $python @((Join-Path $root 'setup\install_ffmpeg.py'), $studio)
+$cut = Get-ChildItem (Join-Path $root 'tools') -Directory -Filter 'C*t Video' | Select-Object -First 1
+if ($cut) { Copy-Item (Join-Path $studio 'ffmpeg.exe'), (Join-Path $studio 'ffprobe.exe') $cut.FullName -Force }
 
 if (-not $SkipModel) {
     Write-Output 'Whisper (GPU: large-v3-turbo, CPU: small)'
