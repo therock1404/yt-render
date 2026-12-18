@@ -24,12 +24,14 @@ def library(context):
     root = root_for(context)
     clips = []
     for item in load(root)['clips']:
-        if item.get('auto_select') is False or not item.get('evidence') or not item.get('tags'):
+        if item.get('auto_select') is False:
+            continue
+        if not context.get('shared_batch') and (not item.get('evidence') or not item.get('tags')):
             continue
         if float(item.get('duration_seconds') or 0) < MIN_DURATION or not (root / item['file']).is_file():
             continue
         clips.append({'uri': 'library://' + item['file'], 'duration': float(item['duration_seconds']),
-                      'tags': [str(t).casefold().strip() for t in item['tags']]})
+                      'tags': [str(t).casefold().strip() for t in item.get('tags') or []]})
     return clips
 
 

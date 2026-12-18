@@ -122,7 +122,9 @@ def transcribe(context):
     if not audio.is_file():
         call([TOOL / 'ffmpeg.exe', '-nostdin', '-v', 'error', '-i', context['source'],
               '-vn', '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', '-y', audio])
-    gpu = ctranslate2.get_cuda_device_count() > 0
+    supported = ctranslate2.get_supported_compute_types('cuda') if ctranslate2.get_cuda_device_count() else set()
+    compute = next((t for t in ('float16', 'int8_float32', 'float32') if t in supported), None)
+    gpu = compute is not None
     model = 'large-v3-turbo'
     if not gpu:
         roots = [Path.home() / '.cache' / 'huggingface' / 'hub', TOOL / 'models']
@@ -134,7 +136,8 @@ def transcribe(context):
     os.environ['HF_HUB_CACHE'] = str(TOOL / 'models') if gpu else str(Path.home() / '.cache/huggingface/hub')
     os.environ['HF_HUB_OFFLINE'] = '1'
     engine = WhisperTranscriber(model_size=model, device='cuda' if gpu else 'cpu',
-                                compute_type='float16' if gpu else 'int8', logger=lambda x: print(x, flush=True))
+                                compute_type=compute or 'int8', batch_size=16 if compute == 'float16' else 4,
+                                logger=lambda x: print(x, flush=True))
     if not engine.transcribe(str(audio), str(result), include_words=True,
                              progress_path=str(work / 'transcription_progress.json'),
                              resume_key=context['source_sha256']):
@@ -434,6 +437,8 @@ if __name__ == '__main__':
     parser.add_argument('operation', choices=['transcribe', 'prepare', 'render'])
     parser.add_argument('context', type=Path)
     args = parser.parse_args()
-    print(limit_cpu()[1], flush=True)  # before any ffmpeg child exists
     context = read(args.context)
+    # Batch children inherit the worker's aggregate 80% Windows job limit.
+    if not context.get('shared_batch'):
+        print(limit_cpu()[1], flush=True)
     {'transcribe': transcribe, 'prepare': prepare_narration, 'render': render}[args.operation](context)

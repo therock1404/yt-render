@@ -141,6 +141,13 @@ def check_rights(context, scene_plan):
             if not item:
                 issues.append(f'{name} has no selection/provenance record')
                 continue
+            if context.get('shared_batch'):
+                from channel_stock import root_for
+                root = root_for(context)
+                clip = root / name[len('library://'):]
+                if not clip.resolve().is_relative_to(root.resolve()) or not clip.is_file():
+                    issues.append(f'{name} is missing from shared stock')
+                continue
             evidence = Path(item.get('library_root', '')) / item.get('evidence', '')
             if not item.get('creator') or not item.get('source_url') or not evidence.is_file():
                 issues.append(f'{name} lacks creator, source URL or provenance file')
@@ -151,7 +158,8 @@ def check_rights(context, scene_plan):
             elif clip.name not in sources_text:
                 issues.append(f'{clip.name} is not recorded in footage/SOURCES.md')
     return {'passed': bool(used) and not issues, 'issues': issues[:10] or ([] if used else ['scene_plan uses no clips']),
-            'evidence': f'{len(used)} clip(s) used; each has creator, source URL and provenance evidence'}
+            'evidence': (f'{len(used)} user-supplied backgrounds; license metadata not checked'
+                         if context.get('shared_batch') else f'{len(used)} clips checked for provenance')}
 
 
 def frame_packet(context, scene_plan, duration):

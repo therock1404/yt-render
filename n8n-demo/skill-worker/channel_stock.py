@@ -230,7 +230,9 @@ def record_selection(context):
     footage.mkdir(exist_ok=True)
     (footage / 'channel-stock-selection.json').write_text(json.dumps(selected, ensure_ascii=False, indent=2), encoding='utf-8')
     lines = ['# Selected channel stock', '', '| Reference | Creator | Source | License evidence |', '|---|---|---|---|']
-    lines.extend(f"| {item['uri']} | {item['creator']} | {item['source_url']} | {root / item['evidence']} |" for item in selected)
+    for item in selected:
+        evidence = root / item['evidence'] if item.get('evidence') else 'User-supplied background'
+        lines.append(f"| {item['uri']} | {item.get('creator') or ''} | {item.get('source_url') or ''} | {evidence} |")
     (footage / 'SELECTED_STOCK.md').write_text('\n'.join(lines) + '\n', encoding='utf-8')
     notes = footage / 'SOURCES.md'
     text = notes.read_text(encoding='utf-8-sig') if notes.is_file() else '# Episode footage sources\n'

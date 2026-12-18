@@ -462,15 +462,18 @@ def analyze(context, log):
         with LOCK:
             cache = NARRATIONS.get(key)
         if cache:
-            folder, consumers, used = cache
+            folder, consumers, used, fallback = cache
             for src in Path(folder.name).iterdir():
                 dest = work / 'render' / src.name if src.suffix == '.wav' else work / src.name
                 dest.parent.mkdir(exist_ok=True)
                 temp = dest.with_name(dest.name + '.reuse')
                 temp.hardlink_to(src)
                 temp.replace(dest)
-            episode_brief.build(context)
-            plan = episode_brief.apply_analysis(context, read(work / 'analyze-response.json'))
+            brief = episode_brief.build(context)
+            if fallback:
+                plan = episode_brief.fallback_plan(context, brief)
+            else:
+                plan = episode_brief.apply_analysis(context, read(work / 'analyze-response.json'))
             used.add(run_id)
             with LOCK:
                 if len(used) >= consumers:
@@ -481,13 +484,19 @@ def analyze(context, log):
         update_stage(run_id, 'analyze', message='Tạo phụ đề và phân tích nguồn')
         run_media(run_id, 'analyze', context, 'transcribe', log)
         brief = episode_brief.build(context)
-        answer = saved_answer(work, 'analyze') if (work / 'content_plan.json').is_file() else None
-        if not answer:
-            answer = ai_json(run_id, 'analyze', 'analyze', context, episode_brief.analyze_prompt(context, brief),
-                             episode_brief.ANALYZE_SCHEMA)
-        plan = episode_brief.apply_analysis(context, answer)
+        try:
+            answer = saved_answer(work, 'analyze') if (work / 'content_plan.json').is_file() else None
+            if not answer:
+                answer = ai_json(run_id, 'analyze', 'analyze', context, episode_brief.analyze_prompt(context, brief),
+                                 episode_brief.ANALYZE_SCHEMA)
+            plan = episode_brief.apply_analysis(context, answer)
+        except Exception as exc:
+            if not (context.get('shared_batch') or context.get('soft_fail_ai')):
+                raise
+            update_stage(run_id, 'analyze', warning=str(exc)[:1000])
+            plan = episode_brief.fallback_plan(context, brief)
+        run_media(run_id, 'analyze', context, 'prepare', log)
         if context.get('shared_batch') and context.get('share_count', 1) > 1:
-            run_media(run_id, 'analyze', context, 'prepare', log)
             folder = tempfile.TemporaryDirectory(dir=STATE, prefix='narration-')
             wav = work / 'render' / read(work / 'narration.json')['wav']
             names = [n for n in CARRY_OVER if n != 'content_plan.json']
@@ -498,7 +507,7 @@ def analyze(context, log):
             with LOCK:
                 if len(NARRATIONS) >= 5:
                     NARRATIONS.pop(next(iter(NARRATIONS)))
-                NARRATIONS[key] = (folder, context['share_count'], {run_id})
+                NARRATIONS[key] = (folder, context['share_count'], {run_id}, bool(plan.get('analysis_fallback')))
         return plan
 
 
@@ -511,27 +520,10 @@ def run_stage(run_id, stage):
         update_stage(run_id, stage, status='running', started_at=now(), log=str(log), message='Starting')
         message = ''
         if stage == 'analyze':
-            if not (work / 'source_transcript.json').is_file():
-                run_media(run_id, stage, context, 'transcribe', log)
-            brief = episode_brief.build(context)
-            try:
-                answer = ai_json(run_id, stage, 'analyze', context,
-                                 episode_brief.analyze_prompt(context, brief), episode_brief.ANALYZE_SCHEMA)
-            except Exception as exc:
-                if not (context.get('shared_batch') or context.get('soft_fail_ai')):
-                    raise
-                update_stage(run_id, stage, status='running',
-                             message='Codex phân tích lỗi; dùng toàn bộ transcript và nguồn gốc')
-                context['analysis_fallback'] = str(exc)[:1000]
-                write(work / 'context.json', context)
-                plan = episode_brief.fallback_plan(context, brief)
-                run_media(run_id, stage, context, 'prepare', log)
-                message = 'Codex phân tích lỗi; dùng phương án cắt an toàn, giữ toàn bộ lời kể'
-            else:
-                plan = episode_brief.apply_analysis(context, answer)
-                message = (f"Cắt cue {plan['story_cues']['start']}-{plan['story_cues']['end']}, "
-                           f"{len(plan['scene_beats'])} đoạn, giữ {sum(k['end'] - k['start'] for k in plan['keep_ranges']):.0f}s")
-                run_media(run_id, stage, context, 'prepare', log)
+            plan = analyze(context, log)
+            message = 'Shared source analysis ready' if context.get('shared_batch') else 'Analysis ready'
+            if plan.get('analysis_fallback'):
+                message += ' (AI unavailable, full source retained)'
         elif stage == 'footage':
             update_stage(run_id, stage, message='Chọn footage bằng code theo tag và bộ xếp lịch (không gọi AI)')
             report = footage_select.select(context)

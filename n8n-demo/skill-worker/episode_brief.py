@@ -268,7 +268,7 @@ def fallback_plan(context, brief):
     for left, right in zip(beats, beats[1:]):
         right['start'] = left['end']
     beats[-1]['end'] = round(duration, 3)
-    plan = {'title': brief['episode'], 'synopsis': 'Full source retained because AI story analysis failed.',
+    plan = {'analysis_fallback': True, 'title': brief['episode'], 'synopsis': 'Full source retained because AI story analysis failed.',
             'story_facts': {}, 'output_basename': brief['output_prefix'], 'thumbnail_hook': '',
             'keep_ranges': [keep], 'removed_ranges': [],
             'expected_last_story_line': items[-2]['text'] + ' ' + items[-1]['text'],
