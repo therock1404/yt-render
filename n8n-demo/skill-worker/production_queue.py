@@ -3,6 +3,7 @@ import copy
 import hashlib
 import json
 import re
+import shutil
 import threading
 import time
 import urllib.error
@@ -44,6 +45,7 @@ class ProductionQueue:
         self.submit_stage = submit_stage or (lambda run, stage: worker_request(f'/runs/{run}/stages/{stage}', {}, timeout=30))
         self.lock = threading.RLock()
         self.start_lock = threading.Lock()
+        self.pipeline = False
         self.data = json.loads(self.path.read_text(encoding='utf-8-sig')) if self.path.is_file() else {'active': [], 'jobs': []}
         active = self.data.get('active')
         self.data['active'] = active if isinstance(active, list) else ([active] if active else [])
@@ -83,7 +85,7 @@ class ProductionQueue:
             # Reconcile only a real delivered/QC-passed package, preserving the
             # original failure as audit history. Never infer success from a MP4 alone.
             for job in self.data['jobs']:
-                if job.get('status') != 'failed':
+                if job.get('status') != 'failed' or job.get('upload_path'):
                     continue
                 recovered_from = None
                 run_id = job.get('run_id')
@@ -132,8 +134,14 @@ class ProductionQueue:
                         continue
                     failures = self.failure_signatures(run)
                     fresh = {k: v for k, v in failures.items() if job.get('baseline_failures', {}).get(k) != v}
-                    if run.get('stages', {}).get('qc', {}).get('status') == 'succeeded':
-                        job.update(status='succeeded', finished_at=time.time())
+                    final = run.get('stages', {}).get('qc', {})
+                    if final.get('status') == 'succeeded':
+                        delivery = final.get('delivery') or {}
+                        if delivery.get('pending_upload'):
+                            job.update(status='upload_pending', upload_path=delivery['files'][0],
+                                       upload_folder=delivery['pending_upload'], attempts=0)
+                        else:
+                            job.update(status='succeeded', finished_at=time.time())
                     elif (fresh or job.get('orchestrator_error')) and run_id not in busy:
                         error = job.get('orchestrator_error')
                         if not error:
@@ -143,7 +151,9 @@ class ProductionQueue:
                         continue
                     self.data['active'].remove(ticket)
                     changed = True
-                elif not busy and time.time() - job.get('admitted_at', time.time()) > 600 and job['status'] in ('admitted', 'preparing'):
+                elif (not busy and time.time() - job.get('admitted_at', time.time()) > 600
+                      and job['status'] in ('admitted', 'preparing')
+                      and not (self.pipeline and job['request'].get('shared_batch') and job['status'] == 'admitted')):
                     job.update(status='failed', error='Execution did not start intake within 10 minutes', finished_at=time.time())
                     self.data['active'].remove(ticket)
                     changed = True
@@ -156,17 +166,42 @@ class ProductionQueue:
                              'created_at': time.time(), 'admitted_at': time.time(), 'execution_id': None,
                              'request': {k: run.get(k, '') for k in ('channel_key', 'episode', 'revision')}}
                     self.data['jobs'].append(known)
-                if known['status'] not in self.terminal and known['ticket_id'] not in self.data['active']:
+                if known['status'] not in self.terminal | {'upload_pending', 'uploading'} and known['ticket_id'] not in self.data['active']:
                     self.data['active'].append(known['ticket_id'])
                     changed = True
             # A terminal stage can still be unwinding; its worker slot remains occupied.
             active_runs = {j.get('run_id') for j in self.data['jobs'] if j['ticket_id'] in self.data['active']}
-            occupied = len(self.data['active']) + len(busy - active_runs)
+            buffered = [j for j in self.data['jobs'] if j['status'] in ('prefetch', 'fetching', 'ready')
+                        and self.pipeline and j['request'].get('shared_batch')]
+            occupied = len(self.data['active']) - len(buffered) + len(busy - active_runs)
+            backlog = sum(j['status'] in ('upload_pending', 'uploading') for j in self.data['jobs'])
+            space = not self.pipeline or shutil.disk_usage(self.path.parent).free >= 30 * 1024**3
+            self.pause_reason = ('Còn dưới 30 GB trống' if not space else
+                                 'Đang chờ upload ZIP' if backlog >= 10 else '')
             if not self.data.get('maintenance'):
-                for job in self.data['jobs']:
-                    if occupied >= self.data['limit']:
+                for job in buffered[:]:
+                    if not space or occupied >= self.data['limit'] or backlog + occupied >= 10:
                         break
+                    if job['status'] == 'ready':
+                        job.update(status='admitted', admitted_at=time.time())
+                        buffered.remove(job)
+                        occupied += 1
+                        changed = True
+                downloads = sum(j['status'] != 'ready' for j in buffered)
+                can_fetch = space and backlog < 10 and time.time() >= self.data.get('download_pause', 0)
+                for job in self.data['jobs']:
                     if job['status'] == 'queued' and job.get('replace_after', 0) <= time.time():
+                        if self.pipeline and job['request'].get('shared_batch'):
+                            if not can_fetch or downloads >= 2 or len(buffered) >= 5:
+                                continue
+                            job.update(status='prefetch')
+                            buffered.append(job)
+                            downloads += 1
+                            self.data['active'].append(job['ticket_id'])
+                            changed = True
+                            continue
+                        if occupied >= self.data['limit']:
+                            continue
                         job.update(status='admitted', admitted_at=time.time())
                         self.data['active'].append(job['ticket_id'])
                         occupied += 1
@@ -174,13 +209,16 @@ class ProductionQueue:
             if changed:
                 self.save()
 
-    def view(self, job):
-        waiting = [j['ticket_id'] for j in self.data['jobs'] if j['status'] == 'queued']
-        position = waiting.index(job['ticket_id']) + 1 if job['ticket_id'] in waiting else 0
-        admitted = job['ticket_id'] in self.data['active']
+    def view(self, job, positions=None):
+        if positions is None:
+            positions = self.positions()
+        position = positions.get(job['ticket_id'], 0)
+        admitted = job['ticket_id'] in self.data['active'] and job['status'] not in ('prefetch', 'fetching', 'ready')
         stage = None
         files = []
-        if job.get('run_id'):
+        if job.get('upload_path'):
+            files = [job['upload_path']]
+        elif job.get('run_id'):
             try:
                 stages = self.load_run(job['run_id']).get('stages', {})
                 files = (stages.get('qc', {}).get('delivery') or {}).get('files', [])
@@ -193,15 +231,21 @@ class ProductionQueue:
                 'admitted': admitted, 'queue_position': position, 'run_id': job.get('run_id'),
                 'execution_id': job.get('execution_id'), 'error': job.get('error'),
                 'batch_id': job.get('batch_id'), 'limit': self.data['limit'],
-                'stage': stage, 'files': files, 'replace_after': job.get('replace_after'),
+                'stage': stage, 'files': [job['drive_url']] if job.get('drive_url') else files, 'replace_after': job.get('replace_after'),
                 'queue_message': 'Đã có lượt xử lý' if admitted else f'Đang xếp hàng; vị trí {position}'}
+
+    def positions(self):
+        waiting = (j['ticket_id'] for j in self.data['jobs'] if j['status'] == 'queued')
+        return {ticket: i for i, ticket in enumerate(waiting, 1)}
 
     def snapshot(self):
         self.sync()
         with self.lock:
-            jobs = [self.view(j) for j in self.data['jobs'] if j['ticket_id'] in self.data['active']]
+            positions = self.positions()
+            jobs = [self.view(j, positions) for j in self.data['jobs'] if j['ticket_id'] in self.data['active']]
             return {'limit': self.data['limit'], 'active': jobs[0] if jobs else None, 'active_jobs': jobs,
-                    'waiting': [self.view(j) for j in self.data['jobs'] if j['status'] == 'queued']}
+                    'uploads': [self.view(j, positions) for j in self.data['jobs'] if j['status'] in ('upload_pending', 'uploading')],
+                    'waiting': [self.view(j, positions) for j in self.data['jobs'] if j['status'] == 'queued']}
 
     def _enqueue(self, payload):
         request = {k: str(payload.get(k, '')).strip() for k in ('channel_key', 'episode', 'source_file', 'revision')}
@@ -280,8 +324,11 @@ class ProductionQueue:
             batch = self.data['batches'].get(batch_id)
             if not batch:
                 raise QueueError('Batch not found', 404)
-            jobs = [self.view(j) for j in self.data['jobs'] if j['ticket_id'] in batch['tickets']]
+            positions = self.positions()
+            tickets = set(batch['tickets'])
+            jobs = [self.view(j, positions) for j in self.data['jobs'] if j['ticket_id'] in tickets]
             return {'batch_id': batch_id, 'limit': batch['limit'], 'jobs': jobs, 'total': len(jobs),
+                    'pause_reason': getattr(self, 'pause_reason', ''), 'download_pause': self.data.get('download_pause', 0),
                     'terminal': all(j['queue_status'] in self.terminal for j in jobs),
                     'succeeded': sum(j['queue_status'] == 'succeeded' for j in jobs),
                     'failed': sum(j['queue_status'] in ('failed', 'cancelled') for j in jobs)}
@@ -320,7 +367,7 @@ class ProductionQueue:
             self.sync()
             with self.lock:
                 job = self.active_job(ticket)
-                if not job:
+                if not job or job['status'] in ('prefetch', 'fetching', 'ready'):
                     raise QueueError('This video has not reached its turn')
                 if job.get('run_id'):
                     run = self.load_run(job['run_id'])

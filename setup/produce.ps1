@@ -7,6 +7,8 @@ $required = @(
     (Join-Path $studio 'ffmpeg.exe')
     (Join-Path $studio 'ffprobe.exe')
     (Join-Path $root 'tools\yt-dlp-meta-venv\Scripts\yt-dlp.exe')
+    (Join-Path $root 'tools\deno\deno.exe')
+    (Join-Path $root 'tools\yt-dlp-meta-venv\Lib\site-packages\pytubefix\__init__.py')
     (Join-Path $root 'n8n-demo\skill-worker\ai_providers.json')
 )
 if ($required | Where-Object { -not (Test-Path -LiteralPath $_ -PathType Leaf) }) {

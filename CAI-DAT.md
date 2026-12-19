@@ -8,15 +8,17 @@ Từ thư mục gốc repo, chạy một lệnh trong CMD hoặc PowerShell.
 
 Nhập số kênh và URL thư mục Google Drive. Để trống URL nếu muốn giữ ZIP tại máy. Lần đầu dùng Drive, chương trình cài rclone nếu thiếu và mở trình duyệt để kết nối tài khoản Google với tên `gdrive`. Tài khoản cần quyền ghi vào thư mục đích.
 
-Mỗi kênh chọn 20 video có lượt xem cao nhất từ [Chuyện đêm khuya](https://www.youtube.com/@Chuyendemkhuya-g6h), bỏ qua video thiếu số lượt xem và ID đã render hoặc đang xếp hàng của chính kênh đó. Nếu một kênh thiếu nguồn, chương trình báo số lượng và dừng trước khi xếp hàng. Hai hằng số `SOURCE` và `PER_CHANNEL` nằm trong `n8n-demo/skill-worker/produce_cli.py`.
+Mặc định 20 kênh, mỗi kênh chọn ngẫu nhiên 100 video từ [Chuyện đêm khuya](https://www.youtube.com/@Chuyendemkhuya-g6h), bỏ qua ID đã render hoặc đang xếp hàng của kênh đó. Khi tải lỗi, chương trình chọn nguồn khác nếu còn.
 
-Đặt các thư viện trên cùng ổ NTFS. Worker tải một lần cho các tác vụ cùng ID, tạo hard link cho cả kênh đang chờ và gỡ đường dẫn của từng kênh sau QC. Khi mọi đường dẫn đã được gỡ, kênh mới ở đợt sau có thể cần tải lại nguồn.
+Mỗi kênh tải nguồn riêng. Setup cài yt-dlp kèm EJS, Deno và PyTubeFix. Khi gặp HTTP 405 hoặc lỗi trích xuất thông tin video, chương trình thử PyTubeFix. Nếu YouTube yêu cầu xác minh, chương trình tạm ngừng nhận lượt tải nguồn mới trong 15 phút.
 
 Video thành phẩm trong ZIP là MP4 1080p, ví dụ `Kenh1_Video01.mp4`. ZIP có thêm MP3 192 kbps, phụ đề SRT, `*_title.txt`, `*_description.txt` kèm hashtag, `*_tags.txt`, `*_thumbnail.jpg` 3840 × 2160 và hai file gốc `*_source_info.txt`, `*_source_thumbnail.jpg`. Khi cùng dùng một nguồn trong đợt, các kênh có thể dùng lại kết quả phân tích, âm thanh và phụ đề đã xử lý.
 
-Codex CLI cần có công cụ tạo ảnh tích hợp để chỉnh biểu cảm từ ảnh gốc. Worker đặt nhân vật bên phải và chữ bên trái. Nếu thiếu công cụ hoặc không xác minh được ảnh mới, tác vụ báo lỗi trước khi đóng gói.
+Nếu Codex lỗi, ZIP vẫn có video, âm thanh, phụ đề và hai file gốc. Các file do AI tạo có thể thiếu.
 
-Lệnh khởi động các worker Python cục bộ và điều phối tối đa 5 tác vụ. Giữ cửa sổ lệnh mở. Nếu bị ngắt, dùng `.\produce.cmd --resume <mã-đợt>` với mã đã in trên màn hình. Mỗi tập có một ZIP trong `List_channel/kênh N/projects/VideoNN`. Khi chọn Drive, worker chỉ xóa ZIP local sau khi kiểm tra bản trên Drive. Nếu tải lên lỗi, giữ ZIP để xử lý tiếp.
+Giữ cửa sổ lệnh mở. Tối đa 2 lượt tải nguồn, 5 nguồn đang tải hoặc chờ dựng, 5 lượt sản xuất và 2 lượt upload song song. Khi còn dưới 30 GiB trống hoặc có 10 ZIP đang chờ/gửi, hàng đợi tạm ngừng nhận việc mới. Upload tiếp tục để giải phóng dung lượng.
+
+Mỗi tập có ZIP trong `List_channel/kênh N/projects/VideoNN`. Khi chọn Drive, chương trình trả lượt render ngay sau khi đóng ZIP và chỉ xóa ZIP sau khi xác minh kích thước và MD5 trên Drive. Upload lỗi được thử lại tối đa 5 lần, sau đó giữ ZIP trên máy. Dùng `.\produce.cmd --resume <mã-đợt>` để tiếp tục điều phối và thử lại các ZIP lỗi còn trên máy. Nếu dịch vụ khởi động lại, ZIP đang gửi được đưa lại vào hàng đợi.
 
 ## Kết nối Drive trên máy mới
 

@@ -30,7 +30,9 @@ CATALOG_SIZE = 200
 
 
 def run_ytdlp(arguments, timeout):
-    done = subprocess.run([str(YT_DLP), '--no-warnings', *arguments], capture_output=True, text=True, encoding='utf-8',
+    deno = BASE / 'tools/deno/deno.exe'
+    runtime = ['--js-runtimes', f'deno:{deno}'] if deno.is_file() else []
+    done = subprocess.run([str(YT_DLP), *runtime, '--no-warnings', *arguments], capture_output=True, text=True, encoding='utf-8',
                           errors='replace', timeout=timeout, creationflags=HIDDEN)
     if done.returncode:
         raise RuntimeError((done.stderr or 'yt-dlp failed')[-1500:])
@@ -192,12 +194,15 @@ def replacement_pool(source):
 
 def login_required(error):
     return any(term in str(error).casefold() for term in
-               ('sign in', 'login', 'log in', 'verify', 'captcha', 'not a bot', 'đăng nhập', 'xác minh'))
+               ('sign in', 'login', 'log in', 'verify', 'captcha', 'not a bot', 'botdetection',
+                'bot detection', 'đăng nhập', 'xác minh'))
 
 
 def defer_source(queue, job, error):
     """Caller holds queue.lock. Preserve the episode and release its download slot."""
     request = job['request']
+    if login_required(error):
+        queue.data['download_pause'] = time.time() + 900
     job.setdefault('rejected_sources', []).append(request['video_id'])
     job.update(status='queued', warning=str(error)[:1500],
                replace_after=time.time() + (900 if login_required(error) else 0))
@@ -205,8 +210,30 @@ def defer_source(queue, job, error):
         queue.data['active'].remove(job['ticket_id'])
 
 
+def compatibility_error(exc):
+    return not login_required(exc) and any(term in str(exc).lower() for term in
+        ('http error 405', 'method not allowed', 'unable to extract', 'signature extraction failed',
+         'requested format is not available', 'no video formats found', 'unsupported url'))
+
+
+def alternate(vid, timeout, target=None):
+    args = [str(YT_DLP.with_name('python.exe')), str(ROOT / 'alternate_download.py'), vid]
+    if target:
+        args.append(str(target))
+    result = subprocess.run(args, timeout=timeout, capture_output=True, text=True,
+                            encoding='utf-8', errors='replace', creationflags=HIDDEN)
+    if result.returncode:
+        raise RuntimeError('PyTubeFix: ' + result.stderr[-1500:])
+    return json.loads(result.stdout.strip().splitlines()[-1])
+
+
 def detail(vid):
-    return json.loads(run_ytdlp(['--no-playlist', '--dump-single-json', 'https://www.youtube.com/watch?v=' + vid], 120))
+    try:
+        return json.loads(run_ytdlp(['--no-playlist', '--dump-single-json', 'https://www.youtube.com/watch?v=' + vid], 120))
+    except RuntimeError as exc:
+        if not compatibility_error(exc):
+            raise
+        return alternate(vid, 120)
 
 
 def download_thumbnail(vid, target):
@@ -279,6 +306,13 @@ class SourceFetch:
                         if job['ticket_id'] in queue.data['active']:
                             queue.data['active'].remove(job['ticket_id'])
                     changed = True
+                elif (job['request'].get('shared_batch') and not job.get('run_id')
+                      and job['status'] in ('fetching', 'admitted', 'ready', 'prefetch', 'preparing')):
+                    # Revalidate existing files through the bounded download pool after restart.
+                    job['status'] = 'queued'
+                    if job['ticket_id'] in queue.data['active']:
+                        queue.data['active'].remove(job['ticket_id'])
+                    changed = True
                 elif job['status'] == 'fetching':  # gateway restarted mid-download: yt-dlp resumes with --continue
                     job.update(status='admitted', admitted_at=time.time())
                     changed = True
@@ -292,13 +326,15 @@ class SourceFetch:
 
     def start(self, ticket):
         with self.lock:
-            if self.jobs.get(ticket, {}).get('status') == 'running':
+            if self.jobs.get(ticket, {}).get('status') in ('running', 'succeeded'):
                 return self.status(ticket)
         with self.queue.lock:
             job = self.queue.active_job(ticket)
             if not job:
                 raise ValueError('Video này chưa đến lượt xử lý')
             request = dict(job['request'])
+            if self.queue.pipeline and request.get('shared_batch') and job['status'] != 'prefetch':
+                return self.status(ticket)
             replace = 'replace_after' in job
             job['status'] = 'fetching'
             self.queue.save()
@@ -345,10 +381,21 @@ class SourceFetch:
             with self.queue.lock:
                 job = self.queue.active_job(ticket)
                 if job:
-                    job.update(status='admitted', admitted_at=time.time())
+                    ready = self.queue.pipeline and request.get('shared_batch')
+                    job.update(status='ready' if ready else 'admitted', admitted_at=time.time())
+                    self.update(ticket, status='succeeded', **result)
                     self.queue.save()
-            self.update(ticket, status='succeeded', **result)
         except Exception as exc:
+            if replace and login_required(exc):
+                with self.queue.lock:
+                    job = self.queue.active_job(ticket)
+                    if job:
+                        self.queue.data['download_pause'] = time.time() + 900
+                        job.update(status='queued', replace_after=self.queue.data['download_pause'])
+                        self.queue.data['active'].remove(ticket)
+                        self.queue.save()
+                        self.update(ticket, status='not_started', message='Chờ xác minh YouTube')
+                        return
             if request.get('shared_batch') and not replace and not isinstance(exc, (PermissionError, FileNotFoundError)):
                 with self.queue.lock:
                     job = self.queue.active_job(ticket)
@@ -447,13 +494,20 @@ class SourceFetch:
                     remaining = deadline - time.monotonic()
                     if remaining <= 0:
                         raise TimeoutError('Quá 15 phút tải video nguồn')
-                    self.command(arguments, remaining)
+                    if info.get('_alternate'):
+                        info = alternate(vid, remaining, path)
+                    else:
+                        self.command(arguments, remaining)
                     break
                 except subprocess.TimeoutExpired as exc:
                     raise TimeoutError('Quá 15 phút tải video nguồn') from exc
                 except RuntimeError as exc:
                     # YouTube answers 403 on a stale media URL after a few downloads; a fresh run gets a new URL.
                     message = str(exc).lower()
+                    if compatibility_error(exc) and not info.get('_alternate'):
+                        self.update(ticket, message='yt-dlp không tương thích, chuyển sang PyTubeFix')
+                        info = alternate(vid, max(1, deadline - time.monotonic()), path)
+                        break
                     if ('403' not in message or attempt or deadline - time.monotonic() <= 60
                             or login_required(message)):
                         raise

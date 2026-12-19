@@ -11,6 +11,7 @@ from urllib.parse import urlparse, parse_qs
 from progress import summarize
 from production_queue import ProductionQueue, QueueError
 import production_form
+import transfers
 from source_fetch import SourceFetch, video_id_of
 import channel_create
 import ai_providers
@@ -134,6 +135,16 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(200, {'released': False})
                 channel_create.release(body['folder_path'])
                 return self.reply(200, {'released': True})
+            retry = re.fullmatch(r'/queue/batches/([a-f0-9]{24})/retry-uploads', self.path)
+            if retry:
+                with QUEUE.lock:
+                    for job in QUEUE.data['jobs']:
+                        if (job.get('batch_id') == retry[1] and job['status'] == 'failed'
+                                and job.get('upload_path') and Path(job['upload_path']).is_file()):
+                            job.update(status='upload_pending', attempts=0, retry_at=0, error=None)
+                            job.pop('finished_at', None)
+                    QUEUE.save()
+                return self.reply(200, QUEUE.batch(retry[1]))
             if self.path == '/queue/batches':
                 execution = str(body.get('execution_id', ''))
                 batch_id = hashlib.sha256(execution.encode()).hexdigest()[:24]
@@ -177,7 +188,7 @@ if __name__ == '__main__':
     ThreadingHTTPServer.request_queue_size = 128
     server = ThreadingHTTPServer(('127.0.0.1', PORT), Handler)
     QUEUE = ProductionQueue(ROOT / 'production-queue.json', load_run)
-    QUEUE.sync()
     FETCH = SourceFetch(QUEUE)
+    transfers.start(QUEUE, FETCH)
     print(f'Progress and bounded production queue ready on 127.0.0.1:{PORT}', flush=True)
     server.serve_forever()

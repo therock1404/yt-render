@@ -585,14 +585,19 @@ def run_stage(run_id, stage):
                 delivery = finalize(context, require_sources=zip_requested)
             if zip_requested:
                 update_stage(run_id, stage, message='Đang đóng gói và kiểm tra ZIP')
-                target = episode_zip.pack(context['project'], delivery['files'])
                 record = STATE / 'delivered' / run_id / 'delivery.json'
+                if context.get('drive_folder') and context.get('shared_batch'):
+                    delivery.update(pending_upload=context['drive_folder'], delivered=False)
+                    write(record, delivery)
+                target = episode_zip.pack(context['project'], delivery['files'])
                 delivery['files'] = [str(target)]
                 write(record, delivery)
                 if context.get('package_fallback') or context.get('package_missing'):
                     message += '; thiếu metadata hoặc thumbnail AI, xem PACKAGE_FALLBACK.txt trong ZIP'
                 message += f'; đã đóng gói {target.name}'
-                if context.get('drive_folder'):
+                if context.get('drive_folder') and context.get('shared_batch'):
+                    message += '; chờ upload nền'
+                elif context.get('drive_folder'):
                     update_stage(run_id, stage, message='Đang tải ZIP lên Google Drive', delivery=delivery)
                     receipt = drive_delivery.upload(target, context['drive_folder'])
                     delivery.update(uploaded=True, drive=receipt, files=[receipt['url']])
@@ -725,10 +730,20 @@ if __name__ == '__main__':
     server = ThreadingHTTPServer(('127.0.0.1', PORT), Handler)
     for state_file in STATE.glob('*.json'):
         state = read(state_file)
-        for value in state.get('stages', {}).values():
+        for stage, value in state.get('stages', {}).items():
             if value.get('status') in ('queued', 'running'):
                 if process_alive(value.get('process_pid')):
                     raise RuntimeError('A previous production process is still running. Wait for it before restarting the worker.')
+                if stage == 'qc' and state.get('shared_batch') and state.get('drive_folder'):
+                    record = STATE / 'delivered' / state['run_id'] / 'delivery.json'
+                    delivery = read(record) if record.is_file() else {}
+                    if delivery.get('pending_upload') and delivery.get('files'):
+                        target = Path(delivery['files'][0]).with_suffix('.zip')
+                        if target.is_file() and target.stat().st_size:
+                            delivery['files'] = [str(target)]
+                            write(record, delivery)
+                            value.update(status='succeeded', delivery=delivery, message='Khôi phục ZIP chờ tải')
+                            continue
                 value.update(status='interrupted', error='Worker restarted; inspect logs before resuming')
         write(state_file, state)
     print(f'Production skill worker ready at http://127.0.0.1:{PORT}', flush=True)

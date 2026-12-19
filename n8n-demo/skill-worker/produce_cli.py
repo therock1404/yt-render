@@ -58,6 +58,12 @@ def advance(job):
 def follow(batch):
     last = {}
     while True:
+        notice = batch.get('pause_reason') or ''
+        if batch.get('download_pause', 0) > time.time():
+            notice += ' Tạm dừng tải nguồn đến ' + time.strftime('%H:%M:%S', time.localtime(batch['download_pause']))
+        if notice != last.get('pause', ''):
+            print(notice or 'Tiếp tục nhận tác vụ')
+            last['pause'] = notice
         for job in batch['jobs']:
             key = job['ticket_id']
             label = f"{job['channel_key']}/{job['episode']}"
@@ -94,7 +100,7 @@ def main():
         batch = request('/queue/batches/' + args.resume)
         if not all(str(job.get('execution_id')).startswith('cli-') for job in batch['jobs']):
             raise ValueError('Chỉ tiếp tục đợt tạo bằng produce.cmd')
-        return follow(batch)
+        return follow(request('/queue/batches/' + args.resume + '/retry-uploads', {}))
     print(f'Nguồn {SOURCE} | {PER_CHANNEL} video ngẫu nhiên mỗi kênh | tối đa 5 video đồng thời')
     count = input(f'Số lượng kênh (Enter = {DEFAULT_CHANNELS}): ').strip() or str(DEFAULT_CHANNELS)
     if not re.fullmatch('[1-9][0-9]{0,3}', count):

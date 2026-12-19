@@ -45,6 +45,12 @@ if (-not (Test-Path $python)) {
 Invoke-Checked $python @('-m', 'pip', 'install', '-q', '-r', (Join-Path $root 'setup\requirements-studio.txt'))
 
 Write-Output 'yt-dlp'
+$deno = Join-Path $root 'tools\deno\deno.exe'
+if (-not (Test-Path $deno)) {
+    $denoZip = Join-Path $tmp 'deno.zip'
+    Invoke-WebRequest -UseBasicParsing 'https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip' -OutFile $denoZip
+    Expand-Archive $denoZip (Split-Path -Parent $deno) -Force
+}
 $venvs = @(
     @{ Path = 'tools\yt-dlp-meta-venv'; Req = 'setup\requirements-ytdlp.txt' }
 )
@@ -55,7 +61,9 @@ foreach ($v in $venvs) {
     $dir = Join-Path $root $v.Path
     $py = Join-Path $dir 'Scripts\python.exe'
     if (-not (Test-Path $py)) { Invoke-Checked $python @('-m', 'venv', $dir) }
-    Invoke-Checked $py @('-m', 'pip', 'install', '-q', '-r', (Join-Path $root $v.Req))
+    $pipArgs = @('-m', 'pip', 'install', '-q', '-r', (Join-Path $root $v.Req))
+    if ($v.Req -eq 'setup\requirements-ytdlp.txt') { $pipArgs += '--upgrade' }
+    Invoke-Checked $py $pipArgs
 }
 $voices = Join-Path $root 'tools\piper-runtime\voices'
 if ($WithN8n -and -not (Test-Path (Join-Path $voices 'vi_VN-vais1000-medium.onnx'))) {
